@@ -30,6 +30,22 @@ export default {
       }
     }
 
+    // Pastikan kolom presensi per halaqah tersedia di tabel daily_records
+    async function ensureSchemaColumns() {
+      const cols = [
+        "ALTER TABLE daily_records ADD COLUMN s1_attendance TEXT DEFAULT 'Hadir'",
+        "ALTER TABLE daily_records ADD COLUMN s2_attendance TEXT DEFAULT 'Hadir'",
+        "ALTER TABLE daily_records ADD COLUMN s3_attendance TEXT DEFAULT 'Hadir'"
+      ];
+      for (const sql of cols) {
+        try {
+          await db.prepare(sql).run();
+        } catch {
+          // Abaikan jika kolom sudah ada
+        }
+      }
+    }
+
     async function ensureFiveDaysRecords(santriId, grade) {
       const defaultUnit = Number(grade) === 1 ? 'halaman' : 'baris';
       const { results } = await db
@@ -43,8 +59,10 @@ export default {
           await db
             .prepare(
               `INSERT OR IGNORE INTO daily_records
-              (santri_id, day_num, attendance, behavior, behavior_note, s1_unit, s2_unit, s3_unit)
-              VALUES (?, ?, 'Hadir', 'Fokus & Tertib', '', ?, ?, ?)`
+              (santri_id, day_num, attendance, s1_attendance, s2_attendance, s3_attendance,
+               behavior, behavior_note, s1_status, s3_status, s1_unit, s2_unit, s3_unit)
+              VALUES (?, ?, 'Hadir', 'Hadir', 'Hadir', 'Hadir',
+               'Fokus & Tertib', '', 'Tidak Setor', 'Tidak Murajaah', ?, ?, ?)`
             )
             .bind(santriId, d, defaultUnit, defaultUnit, defaultUnit)
             .run();
@@ -53,6 +71,8 @@ export default {
     }
 
     try {
+      await ensureSchemaColumns();
+
       if (action === 'login') {
         const username = String(input.username || '').trim();
         const password = String(input.password || '').trim();
@@ -70,7 +90,7 @@ export default {
 
         return json({
           success: false,
-          message: user ? 'Password salah!' : 'Akun admin tidak ditemukan di database D1!'
+          message: user ? 'Password salah!' : 'Akun tidak ditemukan di database D1!'
         });
       }
 
@@ -110,13 +130,34 @@ export default {
           const recRes = await db.prepare('SELECT * FROM daily_records WHERE santri_id = ? ORDER BY day_num ASC').bind(row.id).all();
           const formattedRecords = {};
           for (const r of (recRes.results || [])) {
+            const rawS3Status = r.s3_status === 'Setor' ? 'Murajaah' : (r.s3_status || 'Tidak Murajaah');
             formattedRecords[Number(r.day_num)] = {
-              attendance: r.attendance,
-              behavior: r.behavior,
+              attendance: r.attendance || 'Hadir',
+              behavior: r.behavior || 'Fokus & Tertib',
               behaviorNote: r.behavior_note || '',
-              sesi1: { status: r.s1_status, surah: r.s1_surah, amount: Number(r.s1_amount), unit: r.s1_unit, predikat: r.s1_predikat },
-              sesi2: { status: r.s2_status, surah: r.s2_surah, amount: Number(r.s2_amount), unit: r.s2_unit, predikat: r.s2_predikat },
-              sesi3: { status: r.s3_status, surah: r.s3_surah, amount: Number(r.s3_amount), unit: r.s3_unit }
+              sesi1: {
+                attendance: r.s1_attendance || r.attendance || 'Hadir',
+                status: r.s1_status || 'Tidak Setor',
+                surah: r.s1_surah || '-',
+                amount: Number(r.s1_amount || 0),
+                unit: r.s1_unit || 'halaman',
+                predikat: r.s1_predikat || 'Jayyid'
+              },
+              sesi2: {
+                attendance: r.s2_attendance || r.attendance || 'Hadir',
+                status: r.s2_status || 'Tidak Setor',
+                surah: r.s2_surah || '-',
+                amount: Number(r.s2_amount || 0),
+                unit: r.s2_unit || 'halaman',
+                predikat: r.s2_predikat || 'Jayyid'
+              },
+              sesi3: {
+                attendance: r.s3_attendance || r.attendance || 'Hadir',
+                status: rawS3Status,
+                surah: r.s3_surah || '-',
+                amount: Number(r.s3_amount || 0),
+                unit: r.s3_unit || 'halaman'
+              }
             };
           }
           santriList.push({
@@ -147,17 +188,24 @@ export default {
         const day = Number(input.day || 1);
         for (const u of (input.updates || [])) {
           const rec = u.record;
+          const s1Att = rec.sesi1?.attendance || rec.attendance || 'Hadir';
+          const s2Att = rec.sesi2?.attendance || rec.attendance || 'Hadir';
+          const s3Att = rec.sesi3?.attendance || rec.attendance || 'Hadir';
+          const dayAtt = (s1Att === 'Hadir' || s2Att === 'Hadir' || s3Att === 'Hadir') ? 'Hadir' : s1Att;
+
           await db
             .prepare(
               `UPDATE daily_records SET
-                attendance = ?, behavior = ?, behavior_note = ?,
+                attendance = ?, s1_attendance = ?, s2_attendance = ?, s3_attendance = ?,
+                behavior = ?, behavior_note = ?,
                 s1_status = ?, s1_surah = ?, s1_amount = ?, s1_unit = ?, s1_predikat = ?,
                 s2_status = ?, s2_surah = ?, s2_amount = ?, s2_unit = ?, s2_predikat = ?,
                 s3_status = ?, s3_surah = ?, s3_amount = ?, s3_unit = ?
               WHERE santri_id = ? AND day_num = ?`
             )
             .bind(
-              rec.attendance, rec.behavior, rec.behaviorNote || '',
+              dayAtt, s1Att, s2Att, s3Att,
+              rec.behavior, rec.behaviorNote || '',
               rec.sesi1.status, rec.sesi1.surah, rec.sesi1.amount, rec.sesi1.unit, rec.sesi1.predikat,
               rec.sesi2.status, rec.sesi2.surah, rec.sesi2.amount, rec.sesi2.unit, rec.sesi2.predikat,
               rec.sesi3.status, rec.sesi3.surah, rec.sesi3.amount, rec.sesi3.unit,
@@ -165,7 +213,7 @@ export default {
             )
             .run();
         }
-        return json({ success: true, message: `Setoran Hari ke-${day} berhasil disimpan ke Cloud!` });
+        return json({ success: true, message: `Setoran & presensi Hari ke-${day} berhasil disimpan ke Cloud!` });
       }
 
       if (action === 'add_user') {
