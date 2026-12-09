@@ -137,7 +137,7 @@
           <p class="text-slate-700 text-xs sm:text-sm leading-relaxed text-center sm:text-left">
             Portal digital pencatatan <strong class="text-emerald-800">Halaqah 1 (Ziyadah Pagi)</strong>,
             <strong class="text-teal-800">Halaqah 2 (Ziyadah Sore)</strong>, dan
-            <strong class="text-emerald-700">Halaqah 3 (Murajaah Maghrib)</strong> dengan presensi per halaqah serta rekap capaian bertanggal.
+            <strong class="text-emerald-700">Halaqah 3 (Murajaah Maghrib • Senin–Rabu)</strong> dengan presensi per halaqah serta rekap capaian bertanggal.
           </p>
         </div>
 
@@ -242,7 +242,7 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <h2 id="muh-halaqah-title" class="text-xl sm:text-3xl font-extrabold">Halaqah Tahfizh</h2>
-              <p class="text-emerald-100 text-xs sm:text-sm mt-1">Pendamping: <strong id="muh-ustadz-name" class="text-white">-</strong> • Presensi Per Halaqah (Pagi, Sore, Maghrib)</p>
+              <p class="text-emerald-100 text-xs sm:text-sm mt-1">Pendamping: <strong id="muh-ustadz-name" class="text-white">-</strong> • Senin–Rabu (3 Halaqah), Kamis–Jumat (2 Halaqah Ziyadah)</p>
             </div>
             <div class="grid grid-cols-3 gap-2.5 shrink-0">
               <div class="bg-white/15 backdrop-blur-xs rounded-2xl p-3 text-center border border-white/15">
@@ -250,8 +250,8 @@
                 <p id="muh-stat-santri" class="text-xl font-extrabold">0</p>
               </div>
               <div class="bg-white/15 backdrop-blur-xs rounded-2xl p-3 text-center border border-white/15">
-                <p class="text-[11px] text-emerald-100">Halaqah</p>
-                <p class="text-xl font-extrabold">3 Sesi</p>
+                <p class="text-[11px] text-emerald-100">Halaqah Hari Ini</p>
+                <p id="muh-stat-sesi" class="text-xl font-extrabold">3 Sesi</p>
               </div>
               <div class="bg-white/15 backdrop-blur-xs rounded-2xl p-3 text-center border border-white/15">
                 <p class="text-[11px] text-emerald-100">Hari Aktif</p>
@@ -264,7 +264,7 @@
         <div class="glass-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h3 class="text-sm font-extrabold text-emerald-950">Pilih Hari Halaqah & Periode Rekap</h3>
-            <p class="text-xs text-slate-600">Presensi hadir diatur per halaqah pada masing-masing sesi.</p>
+            <p class="text-xs text-slate-600">Kamis & Jumat hanya 2 halaqah (Ziyadah Pagi & Ziyadah Sore; tanpa Murajaah Maghrib).</p>
           </div>
           <div class="flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="flex items-center gap-2">
@@ -332,8 +332,8 @@
             </div>
             <div class="bg-white/10 rounded-2xl p-4">
               <p class="text-xs text-emerald-100">Murajaah Maghrib</p>
-              <p id="wali-kpi-murajaah" class="text-xl sm:text-2xl font-extrabold mt-1">0/5 Sesi</p>
-              <p id="wali-kpi-murajaah-detail" class="text-[11px] text-lime-200 mt-1">-</p>
+              <p id="wali-kpi-murajaah" class="text-xl sm:text-2xl font-extrabold mt-1">0/3 Sesi</p>
+              <p id="wali-kpi-murajaah-detail" class="text-[11px] text-lime-200 mt-1">Senin - Rabu</p>
             </div>
           </div>
         </div>
@@ -474,16 +474,16 @@
 
         <div class="glass-card rounded-3xl p-5 sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h3 class="text-base font-extrabold text-emerald-950">Rekap Capaian Santri</h3>
+            <h3 class="text-base font-extrabold text-emerald-950">Rekap Capaian & Rincian Absensi Santri</h3>
             <span id="admin-recap-periode-label" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">Periode: Senin - Jumat (11-15 Desember)</span>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full min-w-[780px] text-left border-collapse">
+            <table class="w-full min-w-[840px] text-left border-collapse">
               <thead>
                 <tr class="border-b border-emerald-200 text-[11px] font-extrabold uppercase text-emerald-900 bg-emerald-50/80">
                   <th class="py-3 px-3">Nama Santri</th>
                   <th class="py-3 px-3">Halaqah & Muhafizh</th>
-                  <th class="py-3 px-3">Absensi Halaqah</th>
+                  <th class="py-3 px-3">Absensi & Ket. (S/I/A/L)</th>
                   <th class="py-3 px-3">Capaian Ziyadah</th>
                   <th class="py-3 px-3">Setoran Terakhir (Surah & Ayat)</th>
                   <th class="py-3 px-3">Aksi</th>
@@ -542,12 +542,13 @@
       3: { label: 'Grade 3', shortTarget: '5 Baris / Hari', weeklyTargetLines: 25, badgeCls: 'bg-lime-100 text-lime-900 border-lime-300' }
     };
     const DAYS_CONFIG = [
-      { day: 1, label: 'Hari 1', dayName: 'Senin' },
-      { day: 2, label: 'Hari 2', dayName: 'Selasa' },
-      { day: 3, label: 'Hari 3', dayName: 'Rabu' },
-      { day: 4, label: 'Hari 4', dayName: 'Kamis' },
-      { day: 5, label: 'Hari 5', dayName: 'Jumat' }
+      { day: 1, label: 'Hari 1', dayName: 'Senin', hasMurajaah: true },
+      { day: 2, label: 'Hari 2', dayName: 'Selasa', hasMurajaah: true },
+      { day: 3, label: 'Hari 3', dayName: 'Rabu', hasMurajaah: true },
+      { day: 4, label: 'Hari 4', dayName: 'Kamis', hasMurajaah: false },
+      { day: 5, label: 'Hari 5', dayName: 'Jumat', hasMurajaah: false }
     ];
+    const ATTENDANCE_OPTIONS = ['Hadir', 'Alfa', 'Izin', 'Sakit', 'Libur'];
     const ZIYADAH_STATUS_OPTIONS = ['Setor', 'Tidak Setor', "Persiapan Tasmi'"];
     const MURAJAAH_STATUS_OPTIONS = ['Murajaah', 'Tidak Murajaah'];
 
@@ -560,6 +561,10 @@
       muhafizhList: [],
       waliList: []
     };
+
+    function dayHasMurajaah(day) {
+      return Number(day) <= 3; // Senin (1), Selasa (2), Rabu (3) ada murajaah; Kamis (4) & Jumat (5) tidak ada
+    }
 
     function updateRecapDateRange(val) {
       const clean = (val || '').trim() || 'Senin - Jumat (11-15 Desember)';
@@ -605,6 +610,12 @@
 
     function isZiyadahCounted(status) {
       return status === 'Setor' || status === "Persiapan Tasmi'";
+    }
+
+    function normalizeAttendance(att) {
+      if (!att) return 'Hadir';
+      if (att.toLowerCase() === 'alpha' || att.toLowerCase() === 'alfa') return 'Alfa';
+      return ATTENDANCE_OPTIONS.includes(att) ? att : 'Hadir';
     }
 
     async function syncStateFromServer() {
@@ -724,63 +735,66 @@
     function calculateSantriWeeklyStats(santri) {
       let totalZiyadahLines = 0;
       let murajaahCount = 0;
-      let hadirSesiCount = 0;
-      let totalSesi = 15; // 5 hari x 3 halaqah
+      let counts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0, Libur: 0 };
+      let effectiveSessions = 0; // Total sesi aktif (tidak termasuk yang statusnya Libur)
       let lastDeposit = null;
 
       DAYS_CONFIG.forEach(d => {
         const rec = santri.records[d.day];
         if (!rec) return;
 
-        const s1Att = rec.sesi1?.attendance || 'Hadir';
-        const s2Att = rec.sesi2?.attendance || 'Hadir';
-        const s3Att = rec.sesi3?.attendance || 'Hadir';
+        // Sesi 1 (Pagi) & Sesi 2 (Sore) berlaku Senin - Jumat
+        [rec.sesi1, rec.sesi2].forEach((sesi, idx) => {
+          const att = normalizeAttendance(sesi?.attendance);
+          counts[att] = (counts[att] || 0) + 1;
+          if (att !== 'Libur') effectiveSessions++;
 
-        if (s1Att === 'Hadir') hadirSesiCount++;
-        if (s2Att === 'Hadir') hadirSesiCount++;
-        if (s3Att === 'Hadir') hadirSesiCount++;
-
-        if (rec.sesi1 && isZiyadahCounted(rec.sesi1.status)) {
-          totalZiyadahLines += toLines(rec.sesi1.amount, rec.sesi1.unit);
-          if (rec.sesi1.surah && rec.sesi1.surah.trim() !== '' && rec.sesi1.surah.trim() !== '-') {
-            lastDeposit = {
-              dayLabel: `${d.dayName} (Halaqah 1 Pagi)`,
-              surah: rec.sesi1.surah.trim(),
-              amountText: formatAmountUnit(rec.sesi1.amount, rec.sesi1.unit),
-              status: rec.sesi1.status
-            };
+          if (sesi && isZiyadahCounted(sesi.status)) {
+            totalZiyadahLines += toLines(sesi.amount, sesi.unit);
+            if (sesi.surah && sesi.surah.trim() !== '' && sesi.surah.trim() !== '-') {
+              lastDeposit = {
+                dayLabel: `${d.dayName} (Halaqah ${idx + 1} ${idx === 0 ? 'Pagi' : 'Sore'})`,
+                surah: sesi.surah.trim(),
+                amountText: formatAmountUnit(sesi.amount, sesi.unit),
+                status: sesi.status
+              };
+            }
           }
-        }
+        });
 
-        if (rec.sesi2 && isZiyadahCounted(rec.sesi2.status)) {
-          totalZiyadahLines += toLines(rec.sesi2.amount, rec.sesi2.unit);
-          if (rec.sesi2.surah && rec.sesi2.surah.trim() !== '' && rec.sesi2.surah.trim() !== '-') {
-            lastDeposit = {
-              dayLabel: `${d.dayName} (Halaqah 2 Sore)`,
-              surah: rec.sesi2.surah.trim(),
-              amountText: formatAmountUnit(rec.sesi2.amount, rec.sesi2.unit),
-              status: rec.sesi2.status
-            };
+        // Sesi 3 (Murajaah Maghrib) hanya ada di Senin, Selasa, Rabu (day 1, 2, 3)
+        if (d.hasMurajaah && rec.sesi3) {
+          const att3 = normalizeAttendance(rec.sesi3.attendance);
+          counts[att3] = (counts[att3] || 0) + 1;
+          if (att3 !== 'Libur') effectiveSessions++;
+
+          if (rec.sesi3.status === 'Murajaah') {
+            murajaahCount++;
           }
-        }
-
-        if (rec.sesi3 && rec.sesi3.status === 'Murajaah') {
-          murajaahCount++;
         }
       });
 
       const gradeInfo = GRADE_CONFIG[santri.grade] || GRADE_CONFIG[1];
       const targetPct = Math.min(100, Math.round((totalZiyadahLines / gradeInfo.weeklyTargetLines) * 100));
-      const hadirPct = Math.round((hadirSesiCount / totalSesi) * 100);
+      const hadirPct = effectiveSessions > 0 ? Math.round((counts.Hadir / effectiveSessions) * 100) : 100;
+
+      // Rangkuman keterangan absensi non-hadir (Sakit / Izin / Alfa / Libur)
+      const detailParts = [];
+      if (counts.Sakit > 0) detailParts.push(`Sakit: ${counts.Sakit}`);
+      if (counts.Izin > 0) detailParts.push(`Izin: ${counts.Izin}`);
+      if (counts.Alfa > 0) detailParts.push(`Alfa: ${counts.Alfa}`);
+      if (counts.Libur > 0) detailParts.push(`Libur: ${counts.Libur}`);
+      const absenceSummary = detailParts.length > 0 ? detailParts.join(', ') : 'Hadir Penuh';
 
       return {
         totalZiyadahLines,
         murajaahCount,
-        hadirSesiCount,
-        totalSesi,
+        counts,
+        effectiveSessions,
         hadirPct,
         targetPct,
-        lastDeposit
+        lastDeposit,
+        absenceSummary
       };
     }
 
@@ -792,16 +806,19 @@
 
     function renderMuhafizhDashboard() {
       const day = appState.selectedDay;
+      const hasMur = dayHasMurajaah(day);
+
       document.getElementById('muh-halaqah-title').textContent = appState.currentUser.halaqah_name;
       document.getElementById('muh-ustadz-name').textContent = appState.currentUser.full_name;
       document.getElementById('muh-stat-santri').textContent = appState.santriList.length;
+      document.getElementById('muh-stat-sesi').textContent = hasMur ? '3 Sesi' : '2 Sesi';
       document.getElementById('muh-stat-day').textContent = `Hari ${day}`;
 
       document.getElementById('day-selector-buttons').innerHTML = DAYS_CONFIG.map(d => {
         const isSel = d.day === day;
         return `<button type="button" onclick="selectMuhafizhDay(${d.day})"
           class="px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${isSel ? 'bg-gradient-to-r from-emerald-700 to-teal-600 text-white border-emerald-700 shadow-sm' : 'bg-white text-emerald-950 border-emerald-200 hover:bg-emerald-50'}">
-          ${d.label} (${d.dayName})
+          ${d.label} (${d.dayName}) • ${d.hasMurajaah ? '3 Halaqah' : '2 Halaqah'}
         </button>`;
       }).join('');
 
@@ -836,15 +853,22 @@
                 </div>
               </div>
               <div class="text-xs font-extrabold text-emerald-900 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                Hadir Halaqah: ${stats.hadirSesiCount}/${stats.totalSesi} Sesi (${stats.hadirPct}%)
+                Hadir: ${stats.counts.Hadir}/${stats.effectiveSessions} Sesi (${stats.hadirPct}%) • ${stats.absenceSummary}
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5 my-4">
+            <div class="grid grid-cols-1 ${hasMur ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-3.5 my-4">
               ${renderZiyadahSessionBox(santri.id, day, 'sesi1', 'Halaqah 1 • Ziyadah Pagi', rec.sesi1)}
               ${renderZiyadahSessionBox(santri.id, day, 'sesi2', 'Halaqah 2 • Ziyadah Sore', rec.sesi2)}
-              ${renderMurajaahSessionBox(santri.id, day, 'sesi3', 'Halaqah 3 • Murajaah Maghrib', rec.sesi3)}
+              ${hasMur ? renderMurajaahSessionBox(santri.id, day, 'sesi3', 'Halaqah 3 • Murajaah Maghrib', rec.sesi3) : ''}
             </div>
+
+            ${!hasMur ? `
+              <div class="mb-3 px-3.5 py-2 rounded-xl bg-teal-50/80 border border-teal-200/70 text-[11px] font-bold text-teal-900 flex items-center gap-2">
+                <i data-lucide="info" class="w-4 h-4 text-teal-600 shrink-0"></i>
+                <span>Jadwal Hari Kamis & Jumat hanya 2 halaqah (Ziyadah Pagi & Ziyadah Sore). Halaqah Murajaah Maghrib ditiadakan.</span>
+              </div>
+            ` : ''}
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-emerald-100">
               <div class="md:col-span-4">
@@ -875,6 +899,7 @@
 
     function renderZiyadahSessionBox(santriId, day, sessionKey, title, s) {
       const currentStatus = ZIYADAH_STATUS_OPTIONS.includes(s.status) ? s.status : 'Tidak Setor';
+      const currentAtt = normalizeAttendance(s.attendance);
       const isActive = isZiyadahCounted(currentStatus);
 
       return `
@@ -883,7 +908,7 @@
             <span class="text-xs font-extrabold text-emerald-950">${title}</span>
             <select onchange="updateLocalSession(${santriId}, ${day}, '${sessionKey}', 'attendance', this.value)"
               class="px-2 py-1 rounded-lg border border-emerald-200 bg-white text-[11px] font-extrabold text-emerald-950 cursor-pointer">
-              ${['Hadir', 'Izin', 'Sakit', 'Alpha'].map(att => `<option value="${att}" ${(s.attendance || 'Hadir') === att ? 'selected' : ''}>Absen: ${att}</option>`).join('')}
+              ${ATTENDANCE_OPTIONS.map(att => `<option value="${att}" ${currentAtt === att ? 'selected' : ''}>Presensi: ${att}</option>`).join('')}
             </select>
           </div>
 
@@ -924,6 +949,7 @@
 
     function renderMurajaahSessionBox(santriId, day, sessionKey, title, s) {
       const currentStatus = s.status === 'Murajaah' ? 'Murajaah' : 'Tidak Murajaah';
+      const currentAtt = normalizeAttendance(s.attendance);
       const isMurajaah = currentStatus === 'Murajaah';
 
       return `
@@ -932,7 +958,7 @@
             <span class="text-xs font-extrabold text-emerald-950">${title}</span>
             <select onchange="updateLocalSession(${santriId}, ${day}, '${sessionKey}', 'attendance', this.value)"
               class="px-2 py-1 rounded-lg border border-emerald-200 bg-white text-[11px] font-extrabold text-emerald-950 cursor-pointer">
-              ${['Hadir', 'Izin', 'Sakit', 'Alpha'].map(att => `<option value="${att}" ${(s.attendance || 'Hadir') === att ? 'selected' : ''}>Absen: ${att}</option>`).join('')}
+              ${ATTENDANCE_OPTIONS.map(att => `<option value="${att}" ${currentAtt === att ? 'selected' : ''}>Presensi: ${att}</option>`).join('')}
             </select>
           </div>
 
@@ -1025,23 +1051,26 @@
         document.getElementById('wali-kpi-last-detail').textContent = 'Menunggu setoran ziyadah';
       }
 
-      document.getElementById('wali-kpi-hadir').textContent = `${stats.hadirPct}%`;
-      document.getElementById('wali-kpi-hadir-detail').textContent = `${stats.hadirSesiCount}/${stats.totalSesi} Sesi Halaqah Hadir`;
-      document.getElementById('wali-kpi-murajaah').textContent = `${stats.murajaahCount}/5 Sesi`;
-      document.getElementById('wali-kpi-murajaah-detail').textContent = 'Halaqah 3 (Murajaah Maghrib)';
+      document.getElementById('wali-kpi-hadir').textContent = `${stats.hadirPct}% (${stats.counts.Hadir}/${stats.effectiveSessions})`;
+      document.getElementById('wali-kpi-hadir-detail').textContent = stats.absenceSummary;
+      document.getElementById('wali-kpi-murajaah').textContent = `${stats.murajaahCount}/3 Sesi`;
+      document.getElementById('wali-kpi-murajaah-detail').textContent = 'Senin – Rabu (Maghrib)';
 
       document.getElementById('wali-daily-cards').innerHTML = DAYS_CONFIG.map(d => {
         const rec = santri.records[d.day];
         return `
           <div class="glass-card rounded-3xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-100">
-              <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-600 text-white text-xs font-extrabold">${d.label} • ${d.dayName}</span>
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-600 text-white text-xs font-extrabold">${d.label} • ${d.dayName}</span>
+                <span class="text-xs font-bold text-teal-800">${d.hasMurajaah ? '3 Sesi Halaqah' : '2 Sesi Ziyadah'}</span>
+              </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200">Adab: ${rec.behavior}</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 my-3.5">
+            <div class="grid grid-cols-1 ${d.hasMurajaah ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3 my-3.5">
               ${renderWaliZiyadahCard('Halaqah 1 • Ziyadah Pagi', rec.sesi1)}
               ${renderWaliZiyadahCard('Halaqah 2 • Ziyadah Sore', rec.sesi2)}
-              ${renderWaliMurajaahCard('Halaqah 3 • Murajaah Maghrib', rec.sesi3)}
+              ${d.hasMurajaah ? renderWaliMurajaahCard('Halaqah 3 • Murajaah Maghrib', rec.sesi3) : ''}
             </div>
             <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 text-xs text-slate-700">
               <strong class="text-emerald-950">Catatan Muhafizh:</strong> ${rec.behaviorNote || 'Tidak ada catatan khusus.'}
@@ -1053,6 +1082,7 @@
 
     function renderWaliZiyadahCard(title, s) {
       const st = s?.status || 'Tidak Setor';
+      const att = normalizeAttendance(s?.attendance);
       const active = isZiyadahCounted(st);
       return `
         <div class="p-3.5 rounded-2xl border ${active ? 'bg-gradient-to-br from-emerald-50/90 to-teal-50/70 border-emerald-200' : 'bg-rose-50/40 border-rose-200'}">
@@ -1060,7 +1090,7 @@
             <span class="text-[11px] font-extrabold text-emerald-900">${title}</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getZiyadahBadgeColor(st)}">${st}</span>
           </div>
-          <p class="text-[11px] font-bold text-teal-800 mb-1">Absensi Halaqah: ${s?.attendance || 'Hadir'}</p>
+          <p class="text-[11px] font-bold text-teal-800 mb-1">Presensi: ${att}</p>
           <p class="text-sm font-extrabold text-slate-800">${active ? (s.surah || '-') : 'Tidak ada setoran ziyadah'}</p>
           <p class="text-xs font-bold text-emerald-700 mt-1">${active ? formatAmountUnit(s.amount, s.unit) : '0'}</p>
         </div>
@@ -1069,13 +1099,14 @@
 
     function renderWaliMurajaahCard(title, s) {
       const isMur = s?.status === 'Murajaah';
+      const att = normalizeAttendance(s?.attendance);
       return `
         <div class="p-3.5 rounded-2xl border ${isMur ? 'bg-gradient-to-br from-teal-50/90 to-emerald-50/70 border-teal-200' : 'bg-slate-50 border-slate-200'}">
           <div class="flex items-center justify-between gap-1 mb-1.5">
             <span class="text-[11px] font-extrabold text-emerald-900">${title}</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white ${isMur ? 'bg-emerald-600' : 'bg-rose-600'}">${isMur ? 'Murajaah' : 'Tidak Murajaah'}</span>
           </div>
-          <p class="text-[11px] font-bold text-teal-800 mb-1">Absensi Halaqah: ${s?.attendance || 'Hadir'}</p>
+          <p class="text-[11px] font-bold text-teal-800 mb-1">Presensi: ${att}</p>
           <p class="text-xs font-semibold text-slate-700">${s?.surah && s.surah !== '-' ? s.surah : 'Sesi Murajaah Maghrib'}</p>
         </div>
       `;
@@ -1109,7 +1140,10 @@
                   </select>
                 </td>
                 <td class="py-3 px-3 text-xs"><strong>${s.halaqahName}</strong><br><span class="text-slate-500">${s.muhafizhName}</span></td>
-                <td class="py-3 px-3 text-xs font-extrabold text-teal-800">${st.hadirPct}%<br><span class="font-semibold text-slate-600">${st.hadirSesiCount}/${st.totalSesi} Halaqah</span></td>
+                <td class="py-3 px-3 text-xs">
+                  <strong class="text-teal-800">${st.hadirPct}% (${st.counts.Hadir}/${st.effectiveSessions} Hadir)</strong><br>
+                  <span class="text-slate-600 font-semibold">${st.absenceSummary}</span>
+                </td>
                 <td class="py-3 px-3 text-xs font-extrabold text-emerald-800">${formatTotalZiyadah(st.totalZiyadahLines)}<br><span class="text-teal-700">${st.targetPct}% Target</span></td>
                 <td class="py-3 px-3 text-xs">${lastText}</td>
                 <td class="py-3 px-3">
@@ -1250,7 +1284,7 @@
     function renderRecapCanvas() {
       const canvas = document.getElementById('recap-export-canvas');
       const ctx = canvas.getContext('2d');
-      const width = 1200, rowHeight = 82, headerHeight = 215, footerHeight = 85;
+      const width = 1260, rowHeight = 86, headerHeight = 215, footerHeight = 85;
       const height = headerHeight + 55 + (Math.max(1, appState.santriList.length) * rowHeight) + footerHeight;
       canvas.width = width;
       canvas.height = height;
@@ -1290,9 +1324,9 @@
       ctx.font = '800 13px sans-serif';
       ctx.fillText('NO', 52, tableTop + 27);
       ctx.fillText('NAMA SANTRI', 95, tableTop + 27);
-      ctx.fillText('ABSENSI HALAQAH', 345, tableTop + 27);
-      ctx.fillText('CAPAIAN ZIYADAH', 565, tableTop + 27);
-      ctx.fillText('TERAKHIR DISETORKAN (SURAH & AYAT)', 815, tableTop + 27);
+      ctx.fillText('ABSENSI & KETERANGAN (S/I/A/L)', 340, tableTop + 27);
+      ctx.fillText('CAPAIAN ZIYADAH', 640, tableTop + 27);
+      ctx.fillText('TERAKHIR DISETORKAN (SURAH & AYAT)', 880, tableTop + 27);
 
       appState.santriList.forEach((s, i) => {
         const y = tableTop + 44 + (i * rowHeight);
@@ -1304,37 +1338,40 @@
 
         ctx.fillStyle = '#334155';
         ctx.font = '700 15px sans-serif';
-        ctx.fillText(String(i + 1), 54, y + 45);
+        ctx.fillText(String(i + 1), 54, y + 46);
 
         ctx.fillStyle = '#064e3b';
         ctx.font = '800 16px sans-serif';
-        ctx.fillText(s.name, 95, y + 35);
+        ctx.fillText(s.name, 95, y + 36);
         ctx.fillStyle = '#0d9488';
         ctx.font = '600 12px sans-serif';
-        ctx.fillText(`${gradeInfo.label} (${gradeInfo.shortTarget})`, 95, y + 57);
+        ctx.fillText(`${gradeInfo.label} (${gradeInfo.shortTarget})`, 95, y + 58);
 
         ctx.fillStyle = '#0369a1';
         ctx.font = '800 15px sans-serif';
-        ctx.fillText(`${st.hadirPct}% (${st.hadirSesiCount}/${st.totalSesi} Sesi)`, 345, y + 45);
+        ctx.fillText(`${st.hadirPct}% (${st.counts.Hadir}/${st.effectiveSessions} Sesi Hadir)`, 340, y + 36);
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 12px sans-serif';
+        ctx.fillText(`Ket: ${st.absenceSummary}`, 340, y + 58);
 
         ctx.fillStyle = '#065f46';
         ctx.font = '800 15px sans-serif';
-        ctx.fillText(formatTotalZiyadah(st.totalZiyadahLines), 565, y + 35);
+        ctx.fillText(formatTotalZiyadah(st.totalZiyadahLines), 640, y + 36);
         ctx.fillStyle = st.targetPct >= 80 ? '#059669' : '#d97706';
         ctx.font = '700 13px sans-serif';
-        ctx.fillText(`Target: ${st.targetPct}%`, 565, y + 57);
+        ctx.fillText(`Target: ${st.targetPct}%`, 640, y + 58);
 
         if (st.lastDeposit) {
           ctx.fillStyle = '#0f172a';
           ctx.font = '800 15px sans-serif';
-          ctx.fillText(`${st.lastDeposit.surah}`, 815, y + 35);
+          ctx.fillText(`${st.lastDeposit.surah}`, 880, y + 36);
           ctx.fillStyle = '#047857';
           ctx.font = '600 12px sans-serif';
-          ctx.fillText(`${st.lastDeposit.amountText} • ${st.lastDeposit.dayLabel}`, 815, y + 57);
+          ctx.fillText(`${st.lastDeposit.amountText} • ${st.lastDeposit.dayLabel}`, 880, y + 58);
         } else {
           ctx.fillStyle = '#94a3b8';
           ctx.font = '600 14px sans-serif';
-          ctx.fillText('Belum ada setoran ziyadah', 815, y + 45);
+          ctx.fillText('Belum ada setoran ziyadah', 880, y + 46);
         }
       });
 
