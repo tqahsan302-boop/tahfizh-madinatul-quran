@@ -1,0 +1,12 @@
+name = "tahfizh-madinatul-quran"
+main = "functions/api.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "db_tahfizh_mq"
+database_id = "969200e7-345b-44ef-833d-7a1a578eb72f"
