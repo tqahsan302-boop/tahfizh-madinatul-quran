@@ -303,7 +303,7 @@
             <div class="flex items-center gap-4">
               <div id="wali-santri-initials" class="w-16 h-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-2xl font-extrabold shrink-0">MQ</div>
               <div>
-                <span id="wali-santri-grade-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-lime-400/25 text-lime-200">Grade 1</span>
+                <span id="wali-santri-periode-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-lime-400/25 text-lime-200">Periode Rekap</span>
                 <h2 id="wali-santri-name" class="text-2xl sm:text-3xl font-extrabold mt-1">Nama Santri</h2>
                 <p id="wali-santri-meta" class="text-emerald-100 text-xs sm:text-sm mt-0.5">Halaqah & Pembimbing</p>
               </div>
@@ -318,7 +318,7 @@
             <div class="bg-white/10 rounded-2xl p-4">
               <p class="text-xs text-emerald-100">Capaian Ziyadah</p>
               <p id="wali-kpi-ziyadah" class="text-xl sm:text-2xl font-extrabold mt-1">0 Hal</p>
-              <p id="wali-kpi-ziyadah-sesi" class="text-[11px] text-lime-200 mt-1">0% Target</p>
+              <p id="wali-kpi-ziyadah-sesi" class="text-[11px] text-lime-200 mt-1">Akumulasi Setoran</p>
             </div>
             <div class="bg-white/10 rounded-2xl p-4">
               <p class="text-xs text-emerald-100">Setoran Terakhir</p>
@@ -450,20 +450,10 @@
                   <select id="select-santri-wali" required class="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-bold outline-none"></select>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 mb-1">Grade Target</label>
-                  <select id="new-santri-grade" class="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-bold outline-none">
-                    <option value="1">Grade 1 (1 Hal/hr)</option>
-                    <option value="2">Grade 2 (½ Hal/hr)</option>
-                    <option value="3">Grade 3 (5 Baris/hr)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 mb-1">Target Juz</label>
-                  <input type="text" id="new-santri-target" required value="Juz 30"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm outline-none" />
-                </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Target Juz</label>
+                <input type="text" id="new-santri-target" required value="Juz 30"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm outline-none" />
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer">
                 + Daftarkan Santri
@@ -536,11 +526,7 @@
 
   <script>
     const LINES_PER_PAGE = 15;
-    const GRADE_CONFIG = {
-      1: { label: 'Grade 1', shortTarget: '1 Halaman / Hari', weeklyTargetLines: 75, badgeCls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
-      2: { label: 'Grade 2', shortTarget: '½ Halaman / Hari', weeklyTargetLines: 37.5, badgeCls: 'bg-teal-100 text-teal-900 border-teal-300' },
-      3: { label: 'Grade 3', shortTarget: '5 Baris / Hari', weeklyTargetLines: 25, badgeCls: 'bg-lime-100 text-lime-900 border-lime-300' }
-    };
+    const DEFAULT_WEEKLY_TARGET_LINES = 75;
     const DAYS_CONFIG = [
       { day: 1, label: 'Hari 1', dayName: 'Senin', hasMurajaah: true },
       { day: 2, label: 'Hari 2', dayName: 'Selasa', hasMurajaah: true },
@@ -563,7 +549,7 @@
     };
 
     function dayHasMurajaah(day) {
-      return Number(day) <= 3; // Senin (1), Selasa (2), Rabu (3) ada murajaah; Kamis (4) & Jumat (5) tidak ada
+      return Number(day) <= 3;
     }
 
     function updateRecapDateRange(val) {
@@ -736,14 +722,13 @@
       let totalZiyadahLines = 0;
       let murajaahCount = 0;
       let counts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0, Libur: 0 };
-      let effectiveSessions = 0; // Total sesi aktif (tidak termasuk yang statusnya Libur)
+      let effectiveSessions = 0;
       let lastDeposit = null;
 
       DAYS_CONFIG.forEach(d => {
         const rec = santri.records[d.day];
         if (!rec) return;
 
-        // Sesi 1 (Pagi) & Sesi 2 (Sore) berlaku Senin - Jumat
         [rec.sesi1, rec.sesi2].forEach((sesi, idx) => {
           const att = normalizeAttendance(sesi?.attendance);
           counts[att] = (counts[att] || 0) + 1;
@@ -762,7 +747,6 @@
           }
         });
 
-        // Sesi 3 (Murajaah Maghrib) hanya ada di Senin, Selasa, Rabu (day 1, 2, 3)
         if (d.hasMurajaah && rec.sesi3) {
           const att3 = normalizeAttendance(rec.sesi3.attendance);
           counts[att3] = (counts[att3] || 0) + 1;
@@ -774,11 +758,9 @@
         }
       });
 
-      const gradeInfo = GRADE_CONFIG[santri.grade] || GRADE_CONFIG[1];
-      const targetPct = Math.min(100, Math.round((totalZiyadahLines / gradeInfo.weeklyTargetLines) * 100));
+      const targetPct = Math.min(100, Math.round((totalZiyadahLines / DEFAULT_WEEKLY_TARGET_LINES) * 100));
       const hadirPct = effectiveSessions > 0 ? Math.round((counts.Hadir / effectiveSessions) * 100) : 100;
 
-      // Rangkuman keterangan absensi non-hadir (Sakit / Izin / Alfa / Libur)
       const detailParts = [];
       if (counts.Sakit > 0) detailParts.push(`Sakit: ${counts.Sakit}`);
       if (counts.Izin > 0) detailParts.push(`Izin: ${counts.Izin}`);
@@ -830,7 +812,6 @@
 
       listEl.innerHTML = appState.santriList.map((santri, idx) => {
         const rec = santri.records[day];
-        const gradeInfo = GRADE_CONFIG[santri.grade] || GRADE_CONFIG[1];
         const stats = calculateSantriWeeklyStats(santri);
         const lastText = stats.lastDeposit
           ? `${stats.lastDeposit.surah} (${stats.lastDeposit.amountText})`
@@ -842,12 +823,9 @@
               <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs">${idx + 1}</div>
                 <div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h4 class="text-base sm:text-lg font-extrabold text-emerald-950">${santri.name}</h4>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${gradeInfo.badgeCls}">${gradeInfo.label} (${gradeInfo.shortTarget})</span>
-                  </div>
+                  <h4 class="text-base sm:text-lg font-extrabold text-emerald-950">${santri.name}</h4>
                   <p class="text-xs text-slate-600 mt-0.5">
-                    Ziyadah: <strong class="text-emerald-700">${formatTotalZiyadah(stats.totalZiyadahLines)}</strong> (${stats.targetPct}%) •
+                    Ziyadah: <strong class="text-emerald-700">${formatTotalZiyadah(stats.totalZiyadahLines)}</strong> •
                     Terakhir: <strong class="text-teal-800">${lastText}</strong>
                   </p>
                 </div>
@@ -1019,7 +997,7 @@
         select.innerHTML = `<option value="">Belum ada data santri terhubung</option>`;
         return;
       }
-      select.innerHTML = appState.santriList.map(s => `<option value="${s.id}">${s.name} (Grade ${s.grade})</option>`).join('');
+      select.innerHTML = appState.santriList.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
     }
 
     function renderWaliDashboard() {
@@ -1033,15 +1011,14 @@
         return;
       }
 
-      const gradeInfo = GRADE_CONFIG[santri.grade] || GRADE_CONFIG[1];
       const stats = calculateSantriWeeklyStats(santri);
       document.getElementById('wali-santri-initials').textContent = santri.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
       document.getElementById('wali-santri-name').textContent = santri.name;
-      document.getElementById('wali-santri-grade-badge').textContent = `${gradeInfo.label} • ${appState.recapDateRange}`;
+      document.getElementById('wali-santri-periode-badge').textContent = `Periode: ${appState.recapDateRange}`;
       document.getElementById('wali-santri-meta').textContent = `${santri.halaqahName} • Pembimbing: ${santri.muhafizhName}`;
 
       document.getElementById('wali-kpi-ziyadah').textContent = formatTotalZiyadah(stats.totalZiyadahLines);
-      document.getElementById('wali-kpi-ziyadah-sesi').textContent = `Capaian: ${stats.targetPct}% dari Target`;
+      document.getElementById('wali-kpi-ziyadah-sesi').textContent = `Total Setoran Ziyadah`;
 
       if (stats.lastDeposit) {
         document.getElementById('wali-kpi-last-surah').textContent = stats.lastDeposit.surah;
@@ -1124,7 +1101,6 @@
       document.getElementById('admin-santri-table').innerHTML = appState.santriList.length > 0
         ? appState.santriList.map(s => {
             const st = calculateSantriWeeklyStats(s);
-            const gradeInfo = GRADE_CONFIG[s.grade] || GRADE_CONFIG[1];
             const lastText = st.lastDeposit
               ? `<strong>${st.lastDeposit.surah}</strong><br><span class="text-slate-500">${st.lastDeposit.amountText} • ${st.lastDeposit.dayLabel}</span>`
               : '<span class="text-slate-400">Belum ada setoran</span>';
@@ -1133,18 +1109,13 @@
               <tr class="hover:bg-emerald-50/60 transition-colors">
                 <td class="py-3 px-3">
                   <p class="font-extrabold text-emerald-950">${s.name}</p>
-                  <select onchange="adminChangeGrade(${s.id}, parseInt(this.value))" class="mt-1 px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${gradeInfo.badgeCls}">
-                    <option value="1" ${s.grade === 1 ? 'selected' : ''}>Grade 1 (1 Hal/hr)</option>
-                    <option value="2" ${s.grade === 2 ? 'selected' : ''}>Grade 2 (½ Hal/hr)</option>
-                    <option value="3" ${s.grade === 3 ? 'selected' : ''}>Grade 3 (5 Baris/hr)</option>
-                  </select>
                 </td>
                 <td class="py-3 px-3 text-xs"><strong>${s.halaqahName}</strong><br><span class="text-slate-500">${s.muhafizhName}</span></td>
                 <td class="py-3 px-3 text-xs">
                   <strong class="text-teal-800">${st.hadirPct}% (${st.counts.Hadir}/${st.effectiveSessions} Hadir)</strong><br>
                   <span class="text-slate-600 font-semibold">${st.absenceSummary}</span>
                 </td>
-                <td class="py-3 px-3 text-xs font-extrabold text-emerald-800">${formatTotalZiyadah(st.totalZiyadahLines)}<br><span class="text-teal-700">${st.targetPct}% Target</span></td>
+                <td class="py-3 px-3 text-xs font-extrabold text-emerald-800">${formatTotalZiyadah(st.totalZiyadahLines)}</td>
                 <td class="py-3 px-3 text-xs">${lastText}</td>
                 <td class="py-3 px-3">
                   <button type="button" onclick="adminDeleteSantri(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold transition-colors cursor-pointer">Hapus</button>
@@ -1216,7 +1187,6 @@
         name: document.getElementById('new-santri-name').value.trim(),
         muhafizh_id: document.getElementById('select-santri-muhafizh').value,
         wali_id: document.getElementById('select-santri-wali').value,
-        grade: document.getElementById('new-santri-grade').value,
         target_juz: document.getElementById('new-santri-target').value.trim()
       };
 
@@ -1233,16 +1203,6 @@
       } else {
         showToast(data.message, 'error');
       }
-    }
-
-    async function adminChangeGrade(santriId, grade) {
-      await fetch('/api?action=update_grade', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ santri_id: santriId, grade })
-      });
-      await syncStateFromServer();
-      showToast('Grade santri berhasil diperbarui.');
     }
 
     async function adminDeleteSantri(santriId) {
@@ -1331,7 +1291,6 @@
       appState.santriList.forEach((s, i) => {
         const y = tableTop + 44 + (i * rowHeight);
         const st = calculateSantriWeeklyStats(s);
-        const gradeInfo = GRADE_CONFIG[s.grade] || GRADE_CONFIG[1];
 
         ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
         ctx.fillRect(36, y, width - 72, rowHeight);
@@ -1342,10 +1301,7 @@
 
         ctx.fillStyle = '#064e3b';
         ctx.font = '800 16px sans-serif';
-        ctx.fillText(s.name, 95, y + 36);
-        ctx.fillStyle = '#0d9488';
-        ctx.font = '600 12px sans-serif';
-        ctx.fillText(`${gradeInfo.label} (${gradeInfo.shortTarget})`, 95, y + 58);
+        ctx.fillText(s.name, 95, y + 46);
 
         ctx.fillStyle = '#0369a1';
         ctx.font = '800 15px sans-serif';
@@ -1356,10 +1312,7 @@
 
         ctx.fillStyle = '#065f46';
         ctx.font = '800 15px sans-serif';
-        ctx.fillText(formatTotalZiyadah(st.totalZiyadahLines), 640, y + 36);
-        ctx.fillStyle = st.targetPct >= 80 ? '#059669' : '#d97706';
-        ctx.font = '700 13px sans-serif';
-        ctx.fillText(`Target: ${st.targetPct}%`, 640, y + 58);
+        ctx.fillText(formatTotalZiyadah(st.totalZiyadahLines), 640, y + 46);
 
         if (st.lastDeposit) {
           ctx.fillStyle = '#0f172a';
@@ -1397,3 +1350,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
