@@ -1242,96 +1242,254 @@
     }
     function closeWeeklyRecapModal() { document.getElementById('recap-modal').classList.add('hidden'); }
 
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      if (words.length === 0) return [''];
+      const lines = [];
+      let current = words[0];
+      for (let i = 1; i < words.length; i++) {
+        const test = current + ' ' + words[i];
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          lines.push(current);
+          current = words[i];
+        }
+      }
+      lines.push(current);
+      return lines;
+    }
+
     function renderRecapCanvas() {
       const canvas = document.getElementById('recap-export-canvas');
       const ctx = canvas.getContext('2d');
-      const width = 1260, rowHeight = 86, headerHeight = 215, footerHeight = 85;
-      const height = headerHeight + 55 + (Math.max(1, appState.santriList.length) * rowHeight) + footerHeight;
+
+      // Format Potret Layar Penuh HP (1080px lebar, rasio vertikal >= 1920px & otomatis memanjang sesuai jumlah santri)
+      const width = 1080;
+      const padX = 44;
+      const cardW = width - (padX * 2);
+      const headerHeight = 360;
+      const footerHeight = 110;
+      const cardGap = 26;
+
+      // Tentukan nama Halaqah & Muhafizh untuk judul header
+      const isMuhafizh = appState.currentUser && appState.currentUser.role === 'muhafizh';
+      const halaqahTitle = isMuhafizh
+        ? appState.currentUser.halaqah_name
+        : (appState.santriList[0]?.halaqahName || 'Semua Halaqah Tahfizh');
+      const muhafizhSubtitle = isMuhafizh
+        ? `Muhafizh: ${appState.currentUser.full_name}`
+        : `Total ${appState.santriList.length} Santri Terdaftar`;
+
+      ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+      const periodeLines = wrapCanvasLines(ctx, appState.recapDateRange, width - 140);
+      const dynamicHeaderH = Math.max(headerHeight, 260 + (periodeLines.length * 42));
+
+      const cardLayouts = appState.santriList.map((s, i) => {
+        const st = calculateSantriWeeklyStats(s);
+        ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+        const nameLines = wrapCanvasLines(ctx, `${i + 1}. ${s.name}`, cardW - 64);
+
+        const lastSurahStr = st.lastDeposit ? st.lastDeposit.surah : 'Belum ada setoran ziyadah';
+        ctx.font = '800 29px "Plus Jakarta Sans", sans-serif';
+        const surahLines = wrapCanvasLines(ctx, lastSurahStr, cardW - 104);
+
+        const absDetailStr = st.absenceSummary;
+        ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+        const absLines = wrapCanvasLines(ctx, `Keterangan: ${absDetailStr}`, cardW - 104);
+
+        const nameBlockH = nameLines.length * 42;
+        const box1H = 128 + ((absLines.length - 1) * 32);
+        const box2H = 112;
+        const box3H = 132 + ((surahLines.length - 1) * 38);
+        const totalCardH = 34 + nameBlockH + 22 + box1H + 18 + box2H + 18 + box3H + 34;
+
+        return { santri: s, stats: st, nameLines, surahLines, absLines, nameBlockH, box1H, box2H, box3H, totalCardH };
+      });
+
+      const cardsTotalH = cardLayouts.length > 0
+        ? cardLayouts.reduce((acc, item) => acc + item.totalCardH, 0) + ((cardLayouts.length - 1) * cardGap)
+        : 220;
+
+      const contentBottom = dynamicHeaderH + 36 + cardsTotalH + 32;
+      const height = Math.max(1920, contentBottom + footerHeight);
+
       canvas.width = width;
       canvas.height = height;
 
-      ctx.fillStyle = '#ffffff';
+      // Latar belakang lembut kontras tinggi
+      ctx.fillStyle = '#ecfdf5';
       ctx.fillRect(0, 0, width, height);
 
-      const grad = ctx.createLinearGradient(0, 0, width, headerHeight);
+      // Header Hijau Zamrud Layar Penuh
+      const grad = ctx.createLinearGradient(0, 0, width, dynamicHeaderH);
       grad.addColorStop(0, '#022c22');
-      grad.addColorStop(0.5, '#065f46');
-      grad.addColorStop(1, '#10b981');
+      grad.addColorStop(0.55, '#065f46');
+      grad.addColorStop(1, '#0d9488');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, headerHeight);
+      ctx.fillRect(0, 0, width, dynamicHeaderH);
 
       if (appState.defaultLogoImg) {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.roundRect(42, 42, 114, 114, 18);
+        ctx.roundRect(padX, 46, 148, 148, 26);
         ctx.fill();
-        ctx.drawImage(appState.defaultLogoImg, 48, 48, 102, 102);
+        ctx.drawImage(appState.defaultLogoImg, padX + 10, 56, 128, 128);
       }
 
+      const textStartX = appState.defaultLogoImg ? padX + 174 : padX;
       ctx.fillStyle = '#a7f3d0';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('REKAP CAPAIAN & ABSENSI HALAQAH TAHFIZH', 180, 66);
+      ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('REKAP CAPAIAN & ABSENSI TAHFIZH', textStartX, 82);
+
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 28px sans-serif';
-      ctx.fillText("PTQT MADINATUL QUR'AN DEPOK", 180, 106);
-      ctx.fillStyle = '#d1fae5';
-      ctx.font = 'bold 17px sans-serif';
-      ctx.fillText(`Periode: ${appState.recapDateRange}`, 180, 140);
+      ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText("PTQT MADINATUL QUR'AN DEPOK", textStartX, 130);
 
-      const tableTop = headerHeight + 18;
-      ctx.fillStyle = '#ecfdf5';
-      ctx.fillRect(36, tableTop, width - 72, 44);
-      ctx.fillStyle = '#065f46';
-      ctx.font = '800 13px sans-serif';
-      ctx.fillText('NO', 52, tableTop + 27);
-      ctx.fillText('NAMA SANTRI', 95, tableTop + 27);
-      ctx.fillText('ABSENSI & KETERANGAN (S/I/A/L)', 340, tableTop + 27);
-      ctx.fillText('CAPAIAN ZIYADAH', 640, tableTop + 27);
-      ctx.fillText('TERAKHIR DISETORKAN (SURAH & AYAT)', 880, tableTop + 27);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${halaqahTitle} • ${muhafizhSubtitle}`, textStartX, 174);
 
-      appState.santriList.forEach((s, i) => {
-        const y = tableTop + 44 + (i * rowHeight);
-        const st = calculateSantriWeeklyStats(s);
+      // Kotak Periode Mencolok di Header
+      const periodeBoxY = 212;
+      const periodeBoxH = 44 + (periodeLines.length * 40);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.roundRect(padX, periodeBoxY, cardW, periodeBoxH, 20);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(167, 243, 208, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
 
-        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
-        ctx.fillRect(36, y, width - 72, rowHeight);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('PERIODE REKAP:', padX + 26, periodeBoxY + 34);
 
-        ctx.fillStyle = '#334155';
-        ctx.font = '700 15px sans-serif';
-        ctx.fillText(String(i + 1), 54, y + 46);
-
-        ctx.fillStyle = '#064e3b';
-        ctx.font = '800 16px sans-serif';
-        ctx.fillText(s.name, 95, y + 46);
-
-        ctx.fillStyle = '#0369a1';
-        ctx.font = '800 15px sans-serif';
-        ctx.fillText(`${st.hadirPct}% (${st.counts.Hadir}/${st.effectiveSessions} Sesi Hadir)`, 340, y + 36);
-        ctx.fillStyle = '#475569';
-        ctx.font = '700 12px sans-serif';
-        ctx.fillText(`Ket: ${st.absenceSummary}`, 340, y + 58);
-
-        ctx.fillStyle = '#065f46';
-        ctx.font = '800 15px sans-serif';
-        ctx.fillText(formatTotalZiyadah(st.totalZiyadahLines), 640, y + 46);
-
-        if (st.lastDeposit) {
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '800 15px sans-serif';
-          ctx.fillText(`${st.lastDeposit.surah}`, 880, y + 36);
-          ctx.fillStyle = '#047857';
-          ctx.font = '600 12px sans-serif';
-          ctx.fillText(`${st.lastDeposit.amountText} • ${st.lastDeposit.dayLabel}`, 880, y + 58);
-        } else {
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = '600 14px sans-serif';
-          ctx.fillText('Belum ada setoran ziyadah', 880, y + 46);
-        }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+      periodeLines.forEach((line, idx) => {
+        ctx.fillText(line, padX + 26, periodeBoxY + 74 + (idx * 40));
       });
 
-      ctx.fillStyle = '#64748b';
-      ctx.font = '500 13px sans-serif';
-      ctx.fillText(`Periode ${appState.recapDateRange} • PTQT Madinatul Qur'an Depok`, 42, height - 42);
+      // Render Kartu Besar Per Santri (Vertikal Mobile-First)
+      let curY = dynamicHeaderH + 36;
+
+      if (cardLayouts.length === 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(padX, curY, cardW, 180, 28);
+        ctx.fill();
+        ctx.fillStyle = '#064e3b';
+        ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('Belum ada data santri pada halaqah ini.', padX + 36, curY + 100);
+      } else {
+        cardLayouts.forEach(item => {
+          const { santri, stats, nameLines, surahLines, absLines, nameBlockH, box1H, box2H, box3H, totalCardH } = item;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.roundRect(padX, curY, cardW, totalCardH, 28);
+          ctx.fill();
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.roundRect(padX, curY, 14, totalCardH, [28, 0, 0, 28]);
+          ctx.fill();
+
+          let innerY = curY + 46;
+          const innerX = padX + 38;
+          const innerBoxW = cardW - 66;
+
+          // 1. Nama Santri (34px Bold)
+          ctx.fillStyle = '#022c22';
+          ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+          nameLines.forEach((line, idx) => {
+            ctx.fillText(line, innerX, innerY + (idx * 42));
+          });
+          innerY += nameBlockH + 10;
+
+          // 2. Kotak Absensi & Rincian S/I/A/L
+          ctx.fillStyle = '#f0f9ff';
+          ctx.beginPath();
+          ctx.roundRect(innerX, innerY, innerBoxW, box1H, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#0369a1';
+          ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText('ABSENSI PER HALAQAH', innerX + 22, innerY + 34);
+
+          ctx.fillStyle = '#0c4a6e';
+          ctx.font = '800 31px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(`${stats.hadirPct}% (${stats.counts.Hadir}/${stats.effectiveSessions} Sesi Hadir)`, innerX + 22, innerY + 74);
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+          absLines.forEach((line, idx) => {
+            ctx.fillText(line, innerX + 22, innerY + 110 + (idx * 32));
+          });
+          innerY += box1H + 18;
+
+          // 3. Kotak Total Capaian Ziyadah
+          ctx.fillStyle = '#ecfdf5';
+          ctx.beginPath();
+          ctx.roundRect(innerX, innerY, innerBoxW, box2H, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#a7f3d0';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#047857';
+          ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText('TOTAL CAPAIAN ZIYADAH', innerX + 22, innerY + 34);
+
+          ctx.fillStyle = '#064e3b';
+          ctx.font = '800 33px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(formatTotalZiyadah(stats.totalZiyadahLines), innerX + 22, innerY + 80);
+          innerY += box2H + 18;
+
+          // 4. Kotak Setoran Terakhir (Surah & Ayat)
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.roundRect(innerX, innerY, innerBoxW, box3H, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#b45309';
+          ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText('SETORAN TERAKHIR (SURAH & AYAT)', innerX + 22, innerY + 34);
+
+          if (stats.lastDeposit) {
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '800 29px "Plus Jakarta Sans", sans-serif';
+            surahLines.forEach((line, idx) => {
+              ctx.fillText(line, innerX + 22, innerY + 74 + (idx * 38));
+            });
+            const detailY = innerY + 74 + ((surahLines.length - 1) * 38) + 36;
+            ctx.fillStyle = '#047857';
+            ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(`${stats.lastDeposit.amountText} • ${stats.lastDeposit.dayLabel}`, innerX + 22, detailY);
+          } else {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '700 27px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Belum ada setoran ziyadah', innerX + 22, innerY + 80);
+          }
+
+          curY += totalCardH + cardGap;
+        });
+      }
+
+      // Footer
+      ctx.fillStyle = '#065f46';
+      ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`PTQT Madinatul Qur'an Depok • ${appState.recapDateRange}`, padX, height - 46);
     }
 
     function downloadRecapJPG() {
