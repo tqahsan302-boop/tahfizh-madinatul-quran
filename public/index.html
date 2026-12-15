@@ -441,14 +441,43 @@
                 <input type="text" id="new-santri-name" required placeholder="Contoh: Zaid bin Tsabit"
                   class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm outline-none focus:border-emerald-600" />
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Muhafizh</label>
-                  <select id="select-santri-muhafizh" required class="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-bold outline-none"></select>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="relative">
+                  <label for="search-santri-muhafizh" class="block text-xs font-bold text-slate-600 mb-1">Cari &amp; Pilih Muhafizh</label>
+                  <input type="hidden" id="select-santri-muhafizh" required />
+                  <div class="relative">
+                    <input type="text" id="search-santri-muhafizh" autocomplete="off"
+                      placeholder="Ketik nama depan muhafizh / halaqah..."
+                      onfocus="openAdminSearchDropdown('muhafizh')"
+                      oninput="filterAdminSearchDropdown('muhafizh')"
+                      onkeydown="handleAdminSearchKeydown(event, 'muhafizh')"
+                      class="w-full px-3 pr-8 py-2 rounded-xl bg-white border border-emerald-200 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-slate-800 outline-none transition-all" />
+                    <button type="button" onclick="clearAdminSearchSelection('muhafizh')" title="Hapus pilihan"
+                      class="hidden id-clear-muhafizh absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-rose-600 cursor-pointer">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <div id="dropdown-santri-muhafizh"
+                    class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-emerald-200 shadow-xl z-40 divide-y divide-emerald-50"></div>
                 </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Wali Santri</label>
-                  <select id="select-santri-wali" required class="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-bold outline-none"></select>
+
+                <div class="relative">
+                  <label for="search-santri-wali" class="block text-xs font-bold text-slate-600 mb-1">Cari &amp; Pilih Wali Santri</label>
+                  <input type="hidden" id="select-santri-wali" required />
+                  <div class="relative">
+                    <input type="text" id="search-santri-wali" autocomplete="off"
+                      placeholder="Ketik nama depan wali santri..."
+                      onfocus="openAdminSearchDropdown('wali')"
+                      oninput="filterAdminSearchDropdown('wali')"
+                      onkeydown="handleAdminSearchKeydown(event, 'wali')"
+                      class="w-full px-3 pr-8 py-2 rounded-xl bg-white border border-emerald-200 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-slate-800 outline-none transition-all" />
+                    <button type="button" onclick="clearAdminSearchSelection('wali')" title="Hapus pilihan"
+                      class="hidden id-clear-wali absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-rose-600 cursor-pointer">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <div id="dropdown-santri-wali"
+                    class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-emerald-200 shadow-xl z-40 divide-y divide-emerald-50"></div>
                 </div>
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer">
@@ -1081,14 +1110,191 @@
       `;
     }
 
-    function renderAdminDashboard() {
-      document.getElementById('select-santri-muhafizh').innerHTML = appState.muhafizhList.length > 0
-        ? appState.muhafizhList.map(m => `<option value="${m.id}">${m.full_name} (${m.halaqah_name})</option>`).join('')
-        : `<option value="">Buat Muhafizh dulu</option>`;
+    let adminDropdownActiveIdx = { muhafizh: 0, wali: 0 };
 
-      document.getElementById('select-santri-wali').innerHTML = appState.waliList.length > 0
-        ? appState.waliList.map(w => `<option value="${w.id}">${w.full_name} (@${w.username})</option>`).join('')
-        : `<option value="">Buat Wali Santri dulu</option>`;
+    function getAdminSearchItems(type) {
+      if (type === 'muhafizh') {
+        return (appState.muhafizhList || []).map(m => ({
+          id: String(m.id),
+          label: `${m.full_name} (${m.halaqah_name})`,
+          title: m.full_name,
+          sub: m.halaqah_name,
+          searchText: `${m.full_name} ${m.halaqah_name} ${m.username || ''}`.toLowerCase()
+        }));
+      }
+      return (appState.waliList || []).map(w => ({
+        id: String(w.id),
+        label: `${w.full_name} (@${w.username})`,
+        title: w.full_name,
+        sub: `@${w.username}`,
+        searchText: `${w.full_name} ${w.username || ''}`.toLowerCase()
+      }));
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function openAdminSearchDropdown(type) {
+      ['muhafizh', 'wali'].forEach(other => {
+        if (other !== type) {
+          const otherDd = document.getElementById(`dropdown-santri-${other}`);
+          if (otherDd) otherDd.classList.add('hidden');
+        }
+      });
+      adminDropdownActiveIdx[type] = 0;
+      filterAdminSearchDropdown(type);
+    }
+
+    function filterAdminSearchDropdown(type) {
+      const inputEl = document.getElementById(`search-santri-${type}`);
+      const hiddenEl = document.getElementById(`select-santri-${type}`);
+      const ddEl = document.getElementById(`dropdown-santri-${type}`);
+      const clearBtn = document.querySelector(`.id-clear-${type}`);
+      if (!inputEl || !hiddenEl || !ddEl) return;
+
+      const query = inputEl.value.trim().toLowerCase();
+      const allItems = getAdminSearchItems(type);
+
+      // Jika user mengubah teks setelah memilih, reset hidden ID agar wajib memilih opsi yang cocok
+      const selectedItem = allItems.find(it => it.id === hiddenEl.value);
+      if (selectedItem && inputEl.value.trim() !== selectedItem.label) {
+        hiddenEl.value = '';
+      }
+
+      if (clearBtn) {
+        if (inputEl.value.length > 0 || hiddenEl.value) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+
+      const filtered = query
+        ? allItems.filter(it => it.searchText.includes(query))
+        : allItems;
+
+      if (allItems.length === 0) {
+        ddEl.innerHTML = `<div class="px-3 py-2.5 text-xs text-slate-500 font-semibold">${type === 'muhafizh' ? 'Belum ada akun Muhafizh. Buat di kolom 1.' : 'Belum ada akun Wali Santri. Buat di kolom 2.'}</div>`;
+        ddEl.classList.remove('hidden');
+        return;
+      }
+
+      if (filtered.length === 0) {
+        ddEl.innerHTML = `<div class="px-3 py-2.5 text-xs text-rose-600 font-bold">Tidak ditemukan nama "${escapeHtmlAttr(inputEl.value.trim())}".</div>`;
+        ddEl.classList.remove('hidden');
+        return;
+      }
+
+      if (adminDropdownActiveIdx[type] >= filtered.length) {
+        adminDropdownActiveIdx[type] = 0;
+      }
+
+      ddEl.innerHTML = filtered.map((it, idx) => {
+        const isActive = idx === adminDropdownActiveIdx[type];
+        return `
+          <button type="button"
+            onmousedown="selectAdminSearchItem('${type}', '${escapeHtmlAttr(it.id)}', '${escapeHtmlAttr(it.label)}')"
+            class="w-full text-left px-3 py-2 flex flex-col transition-colors cursor-pointer ${isActive ? 'bg-emerald-100/90 text-emerald-950' : 'hover:bg-emerald-50 text-slate-800'}">
+            <span class="text-xs font-extrabold text-emerald-950">${escapeHtmlAttr(it.title)}</span>
+            <span class="text-[11px] font-semibold text-teal-700">${escapeHtmlAttr(it.sub)}</span>
+          </button>
+        `;
+      }).join('');
+
+      ddEl.classList.remove('hidden');
+    }
+
+    function selectAdminSearchItem(type, id, label) {
+      const inputEl = document.getElementById(`search-santri-${type}`);
+      const hiddenEl = document.getElementById(`select-santri-${type}`);
+      const ddEl = document.getElementById(`dropdown-santri-${type}`);
+      const clearBtn = document.querySelector(`.id-clear-${type}`);
+
+      if (hiddenEl) hiddenEl.value = id;
+      if (inputEl) inputEl.value = label;
+      if (ddEl) ddEl.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.remove('hidden');
+    }
+
+    function clearAdminSearchSelection(type) {
+      const inputEl = document.getElementById(`search-santri-${type}`);
+      const hiddenEl = document.getElementById(`select-santri-${type}`);
+      const clearBtn = document.querySelector(`.id-clear-${type}`);
+      if (hiddenEl) hiddenEl.value = '';
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.focus();
+      }
+      if (clearBtn) clearBtn.classList.add('hidden');
+      filterAdminSearchDropdown(type);
+    }
+
+    function handleAdminSearchKeydown(event, type) {
+      const ddEl = document.getElementById(`dropdown-santri-${type}`);
+      if (!ddEl || ddEl.classList.contains('hidden')) {
+        if (event.key === 'ArrowDown') {
+          openAdminSearchDropdown(type);
+          event.preventDefault();
+        }
+        return;
+      }
+
+      const buttons = ddEl.querySelectorAll('button[onmousedown]');
+      if (buttons.length === 0) return;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        adminDropdownActiveIdx[type] = (adminDropdownActiveIdx[type] + 1) % buttons.length;
+        filterAdminSearchDropdown(type);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        adminDropdownActiveIdx[type] = (adminDropdownActiveIdx[type] - 1 + buttons.length) % buttons.length;
+        filterAdminSearchDropdown(type);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        buttons[adminDropdownActiveIdx[type]]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      } else if (event.key === 'Escape') {
+        ddEl.classList.add('hidden');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      ['muhafizh', 'wali'].forEach(type => {
+        const inputEl = document.getElementById(`search-santri-${type}`);
+        const ddEl = document.getElementById(`dropdown-santri-${type}`);
+        if (inputEl && ddEl && !inputEl.contains(e.target) && !ddEl.contains(e.target)) {
+          ddEl.classList.add('hidden');
+        }
+      });
+    });
+
+    function syncAdminSearchInputsWithState() {
+      ['muhafizh', 'wali'].forEach(type => {
+        const hiddenEl = document.getElementById(`select-santri-${type}`);
+        const inputEl = document.getElementById(`search-santri-${type}`);
+        const clearBtn = document.querySelector(`.id-clear-${type}`);
+        if (!hiddenEl || !inputEl) return;
+
+        const items = getAdminSearchItems(type);
+        if (hiddenEl.value) {
+          const found = items.find(it => it.id === hiddenEl.value);
+          if (found) {
+            inputEl.value = found.label;
+            if (clearBtn) clearBtn.classList.remove('hidden');
+            return;
+          }
+        }
+        inputEl.value = '';
+        hiddenEl.value = '';
+        if (clearBtn) clearBtn.classList.add('hidden');
+      });
+    }
+
+    function renderAdminDashboard() {
+      syncAdminSearchInputsWithState();
 
       document.getElementById('admin-santri-table').innerHTML = appState.santriList.length > 0
         ? appState.santriList.map(s => {
@@ -1166,6 +1372,9 @@
       const data = await res.json();
       if (data.success) {
         event.target.reset();
+        document.getElementById('select-santri-muhafizh').value = '';
+        document.getElementById('select-santri-wali').value = '';
+        document.querySelectorAll('.id-clear-muhafizh, .id-clear-wali').forEach(el => el.classList.add('hidden'));
         await syncStateFromServer();
         showToast(data.message);
       } else {
@@ -1175,10 +1384,24 @@
 
     async function handleAddSantri(event) {
       event.preventDefault();
+      const muhafizhId = document.getElementById('select-santri-muhafizh').value;
+      const waliId = document.getElementById('select-santri-wali').value;
+      if (!muhafizhId) {
+        showToast('Silakan ketik dan pilih Muhafizh dari daftar pencarian!', 'error');
+        document.getElementById('search-santri-muhafizh')?.focus();
+        openAdminSearchDropdown('muhafizh');
+        return;
+      }
+      if (!waliId) {
+        showToast('Silakan ketik dan pilih Wali Santri dari daftar pencarian!', 'error');
+        document.getElementById('search-santri-wali')?.focus();
+        openAdminSearchDropdown('wali');
+        return;
+      }
       const payload = {
         name: document.getElementById('new-santri-name').value.trim(),
-        muhafizh_id: document.getElementById('select-santri-muhafizh').value,
-        wali_id: document.getElementById('select-santri-wali').value,
+        muhafizh_id: muhafizhId,
+        wali_id: waliId,
         grade: 1
       };
 
