@@ -108,9 +108,7 @@
 
   <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
 
-  <!-- =========================================================
-       VIEW 1: HALAMAN LOGIN
-       ========================================================= -->
+  <!-- VIEW 1: HALAMAN LOGIN -->
   <main id="login-view" class="relative z-10 min-h-screen flex items-center justify-center p-3.5 sm:p-8">
     <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-stretch animate-fade-up">
 
@@ -202,9 +200,7 @@
     </div>
   </main>
 
-  <!-- =========================================================
-       VIEW 2: DASHBOARD SHELL
-       ========================================================= -->
+  <!-- VIEW 2: DASHBOARD SHELL -->
   <div id="app-shell" class="hidden relative z-10 min-h-screen flex flex-col">
     <header class="glass-nav sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
@@ -631,40 +627,60 @@
       return ATTENDANCE_OPTIONS.includes(att) ? att : 'Hadir';
     }
 
+    function showLoginScreen() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
     async function syncStateFromServer() {
       const savedUserId = localStorage.getItem('mq_user_id');
       if (!savedUserId) {
-        document.getElementById('app-shell').classList.add('hidden');
-        document.getElementById('login-view').classList.remove('hidden');
-        lucide.createIcons();
+        showLoginScreen();
         return;
       }
 
-      const res = await fetch(`/api?action=get_state&user_id=${encodeURIComponent(savedUserId)}`);
-      const data = await res.json();
-      if (!data.loggedIn) {
-        localStorage.removeItem('mq_user_id');
-        document.getElementById('app-shell').classList.add('hidden');
-        document.getElementById('login-view').classList.remove('hidden');
-        lucide.createIcons();
-        return;
+      try {
+        const res = await fetch(`/api?action=get_state&user_id=${encodeURIComponent(savedUserId)}`);
+        const text = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          showToast('Respons server tidak valid saat sinkronisasi sesi.', 'error');
+          return;
+        }
+
+        if (!res.ok) {
+          showToast(data?.message || 'Gagal memuat data dari server.', 'error');
+          return;
+        }
+
+        if (!data || !data.loggedIn || !data.user) {
+          localStorage.removeItem('mq_user_id');
+          appState.currentUser = null;
+          showLoginScreen();
+          return;
+        }
+
+        appState.currentUser = data.user;
+        appState.santriList = Array.isArray(data.santriList) ? data.santriList : [];
+        appState.muhafizhList = Array.isArray(data.muhafizhList) ? data.muhafizhList : [];
+        appState.waliList = Array.isArray(data.waliList) ? data.waliList : [];
+
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+
+        const roleLabel = { muhafizh: 'Peran: Muhafizh', walisantri: 'Peran: Wali Santri', admin: 'Peran: Administrator' };
+        document.getElementById('nav-role-badge').textContent = roleLabel[data.user.role] || `Peran: ${data.user.role}`;
+        document.getElementById('nav-user-name').textContent = data.user.full_name || 'Pengguna';
+        document.getElementById('nav-user-meta').textContent = data.user.halaqah_name || '';
+
+        updateRecapDateRange(appState.recapDateRange);
+        renderActiveDashboard();
+      } catch {
+        showToast('Koneksi terputus saat memuat sesi.', 'error');
       }
-
-      appState.currentUser = data.user;
-      appState.santriList = data.santriList || [];
-      appState.muhafizhList = data.muhafizhList || [];
-      appState.waliList = data.waliList || [];
-
-      document.getElementById('login-view').classList.add('hidden');
-      document.getElementById('app-shell').classList.remove('hidden');
-
-      const roleLabel = { muhafizh: 'Peran: Muhafizh', walisantri: 'Peran: Wali Santri', admin: 'Peran: Administrator' };
-      document.getElementById('nav-role-badge').textContent = roleLabel[data.user.role];
-      document.getElementById('nav-user-name').textContent = data.user.full_name;
-      document.getElementById('nav-user-meta').textContent = data.user.halaqah_name;
-
-      updateRecapDateRange(appState.recapDateRange);
-      renderActiveDashboard();
     }
 
     function selectLoginRole(role) {
@@ -690,57 +706,77 @@
       const username = document.getElementById('login-username').value.trim();
       const password = document.getElementById('login-password').value.trim();
       const role = document.getElementById('login-role').value;
-
-      const res = await fetch('/api?action=login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, role })
-      });
-      const data = await res.json();
       const errorEl = document.getElementById('login-error-msg');
       const cardEl = document.getElementById('login-card');
 
-      if (!data.success) {
-        errorEl.textContent = data.message;
-        errorEl.classList.remove('hidden');
-        cardEl.classList.remove('animate-shake');
-        void cardEl.offsetWidth;
-        cardEl.classList.add('animate-shake');
-        showToast(data.message, 'error');
-        return;
-      }
+      try {
+        const res = await fetch('/api?action=login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, role })
+        });
+        const text = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = { success: false, message: `Respon server tidak valid (HTTP ${res.status}).` };
+        }
 
-      localStorage.setItem('mq_user_id', data.user.id);
-      errorEl.classList.add('hidden');
-      document.getElementById('login-form').reset();
-      await syncStateFromServer();
-      showToast(`Selamat datang, ${data.user.full_name}!`);
+        if (!data || !data.success || !data.user) {
+          const msg = data?.message || 'Username, password, atau peran tidak sesuai.';
+          errorEl.textContent = msg;
+          errorEl.classList.remove('hidden');
+          cardEl.classList.remove('animate-shake');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('animate-shake');
+          showToast(msg, 'error');
+          return;
+        }
+
+        localStorage.setItem('mq_user_id', data.user.id);
+        errorEl.classList.add('hidden');
+        document.getElementById('login-form').reset();
+        await syncStateFromServer();
+        showToast(`Selamat datang, ${data.user.full_name}!`);
+      } catch {
+        const msg = 'Gagal menghubungi server login. Periksa koneksi internet Anda.';
+        errorEl.textContent = msg;
+        errorEl.classList.remove('hidden');
+        showToast(msg, 'error');
+      }
     }
 
     function logout() {
       localStorage.removeItem('mq_user_id');
       appState.currentUser = null;
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('login-view').classList.remove('hidden');
-      lucide.createIcons();
+      showLoginScreen();
     }
 
     function renderActiveDashboard() {
-      const role = appState.currentUser.role;
-      document.getElementById('dashboard-muhafizh').classList.add('hidden');
-      document.getElementById('dashboard-walisantri').classList.add('hidden');
-      document.getElementById('dashboard-admin').classList.add('hidden');
+      try {
+        if (!appState.currentUser) {
+          showLoginScreen();
+          return;
+        }
+        const role = appState.currentUser.role;
+        document.getElementById('dashboard-muhafizh').classList.add('hidden');
+        document.getElementById('dashboard-walisantri').classList.add('hidden');
+        document.getElementById('dashboard-admin').classList.add('hidden');
 
-      if (role === 'muhafizh') {
-        document.getElementById('dashboard-muhafizh').classList.remove('hidden');
-        renderMuhafizhDashboard();
-      } else if (role === 'walisantri') {
-        document.getElementById('dashboard-walisantri').classList.remove('hidden');
-        populateWaliSantriDropdown();
-        renderWaliDashboard();
-      } else if (role === 'admin') {
-        document.getElementById('dashboard-admin').classList.remove('hidden');
-        renderAdminDashboard();
+        if (role === 'muhafizh') {
+          document.getElementById('dashboard-muhafizh').classList.remove('hidden');
+          renderMuhafizhDashboard();
+        } else if (role === 'walisantri') {
+          document.getElementById('dashboard-walisantri').classList.remove('hidden');
+          populateWaliSantriDropdown();
+          renderWaliDashboard();
+        } else if (role === 'admin') {
+          document.getElementById('dashboard-admin').classList.remove('hidden');
+          renderAdminDashboard();
+        }
+      } catch (err) {
+        showToast('Terjadi kesalahan saat menampilkan dashboard.', 'error');
       }
       lucide.createIcons();
     }
@@ -753,7 +789,7 @@
       let lastDeposit = null;
 
       DAYS_CONFIG.forEach(d => {
-        const rec = santri.records[d.day];
+        const rec = santri.records?.[d.day];
         if (!rec) return;
 
         [rec.sesi1, rec.sesi2].forEach((sesi, idx) => {
@@ -1000,17 +1036,21 @@
     async function saveCurrentDayToServer() {
       const day = appState.selectedDay;
       const updates = appState.santriList.map(s => ({ santriId: s.id, record: s.records[day] }));
-      const res = await fetch('/api?action=save_day_records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ day, updates })
-      });
-      const data = await res.json();
-      if (data.success) {
-        await syncStateFromServer();
-        showToast(data.message);
-      } else {
-        showToast(data.message || 'Gagal menyimpan data.', 'error');
+      try {
+        const res = await fetch('/api?action=save_day_records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ day, updates })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await syncStateFromServer();
+          showToast(data.message);
+        } else {
+          showToast(data.message || 'Gagal menyimpan data.', 'error');
+        }
+      } catch {
+        showToast('Gagal menyimpan data ke server.', 'error');
       }
     }
 
@@ -1163,7 +1203,6 @@
       const query = inputEl.value.trim().toLowerCase();
       const allItems = getAdminSearchItems(type);
 
-      // Jika user mengubah teks setelah memilih, reset hidden ID agar wajib memilih opsi yang cocok
       const selectedItem = allItems.find(it => it.id === hiddenEl.value);
       if (selectedItem && inputEl.value.trim() !== selectedItem.label) {
         hiddenEl.value = '';
@@ -1418,25 +1457,29 @@
         password: document.getElementById('wali-password').value.trim()
       };
 
-      const res = await fetch('/api?action=add_user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success) {
-        event.target.reset();
-        if (role === 'walisantri') {
-          document.getElementById('wali-fullname').value = 'Wali Santri';
-          document.getElementById('wali-password').value = 'walisantri123';
+      try {
+        const res = await fetch('/api?action=add_user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          event.target.reset();
+          if (role === 'walisantri') {
+            document.getElementById('wali-fullname').value = 'Wali Santri';
+            document.getElementById('wali-password').value = 'walisantri123';
+          }
+          document.getElementById('select-santri-muhafizh').value = '';
+          document.getElementById('select-santri-wali').value = '';
+          document.querySelectorAll('.id-clear-muhafizh, .id-clear-wali').forEach(el => el.classList.add('hidden'));
+          await syncStateFromServer();
+          showToast(data.message);
+        } else {
+          showToast(data.message, 'error');
         }
-        document.getElementById('select-santri-muhafizh').value = '';
-        document.getElementById('select-santri-wali').value = '';
-        document.querySelectorAll('.id-clear-muhafizh, .id-clear-wali').forEach(el => el.classList.add('hidden'));
-        await syncStateFromServer();
-        showToast(data.message);
-      } else {
-        showToast(data.message, 'error');
+      } catch {
+        showToast('Gagal menyimpan akun ke server.', 'error');
       }
     }
 
@@ -1465,48 +1508,60 @@
         grade: 1
       };
 
-      const res = await fetch('/api?action=add_santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success) {
-        event.target.reset();
-        waliAutoSyncEnabled = true;
-        syncWaliWithSantriName('');
-        await syncStateFromServer();
-        showToast(data.message);
-      } else {
-        showToast(data.message, 'error');
+      try {
+        const res = await fetch('/api?action=add_santri', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          event.target.reset();
+          waliAutoSyncEnabled = true;
+          syncWaliWithSantriName('');
+          await syncStateFromServer();
+          showToast(data.message);
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch {
+        showToast('Gagal mendaftarkan santri ke server.', 'error');
       }
     }
 
     async function adminDeleteSantri(santriId) {
       if (!confirm('Yakin ingin menghapus santri ini beserta seluruh riwayat setorannya?')) return;
-      const res = await fetch('/api?action=delete_santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ santri_id: santriId })
-      });
-      const data = await res.json();
-      if (data.success) {
-        await syncStateFromServer();
-        showToast(data.message);
+      try {
+        const res = await fetch('/api?action=delete_santri', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ santri_id: santriId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await syncStateFromServer();
+          showToast(data.message);
+        }
+      } catch {
+        showToast('Gagal menghapus santri.', 'error');
       }
     }
 
     async function adminDeleteUser(userId) {
       if (!confirm('Yakin ingin menghapus akun ini?')) return;
-      const res = await fetch('/api?action=delete_user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId })
-      });
-      const data = await res.json();
-      if (data.success) {
-        await syncStateFromServer();
-        showToast(data.message);
+      try {
+        const res = await fetch('/api?action=delete_user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await syncStateFromServer();
+          showToast(data.message);
+        }
+      } catch {
+        showToast('Gagal menghapus akun.', 'error');
       }
     }
 
@@ -1560,7 +1615,6 @@
       return lines;
     }
 
-    // Pratinjau kartu besar vertikal seperti desain sebelumnya (1080px, font 34px/31px/29px super jelas)
     function renderRecapCanvas() {
       const canvas = document.getElementById('recap-export-canvas');
       const ctx = canvas.getContext('2d');
@@ -1795,7 +1849,6 @@
       }
     }
 
-    // Ekspor PDF ukuran A4 dengan desain KARTU BESAR VERTIKAL (persis tampilan pratinjau besar sebelumnya, vektor tajam anti-buram)
     function downloadRecapPDF() {
       if (!window.jspdf || !window.jspdf.jsPDF) {
         showToast('Pustaka PDF sedang dimuat, silakan coba beberapa detik lagi.', 'error');
@@ -1807,7 +1860,7 @@
       const pageW = 210;
       const pageH = 297;
       const margin = 10;
-      const cardW = pageW - (margin * 2); // 190 mm lebar kartu penuh
+      const cardW = pageW - (margin * 2);
 
       const isMuhafizh = appState.currentUser && appState.currentUser.role === 'muhafizh';
       const halaqahTitle = isMuhafizh
@@ -1819,11 +1872,9 @@
         : `Total ${appState.santriList.length} Santri Terdaftar`;
       const logoDataUrl = getLogoDataURL();
 
-      // Latar belakang lembut hijau muda di halaman pertama
       doc.setFillColor(236, 253, 245);
       doc.rect(0, 0, pageW, pageH, 'F');
 
-      // Header Besar Hijau Zamrud (mengikuti desain kartu besar sebelumnya)
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13.5);
       const periodeLines = doc.splitTextToSize(appState.recapDateRange, cardW - 14);
@@ -1858,7 +1909,6 @@
       doc.setFontSize(12);
       doc.text(`${halaqahTitle} • ${muhafizhSubtitle}`, textStartX, 31.5);
 
-      // Kotak Periode Mencolok di Header
       const periodeBoxY = 40;
       doc.setFillColor(4, 72, 53);
       doc.setDrawColor(167, 243, 208);
@@ -1913,7 +1963,6 @@
           const box3H = (st.lastDeposit ? 23.5 : 19.5) + ((surahLines.length - 1) * 5.8);
           const totalCardH = 7 + nameBlockH + 4 + box1H + 3.5 + box2H + 3.5 + box3H + 6;
 
-          // Pindah halaman otomatis dengan latar hijau muda lembut bila kartu tidak muat di sisa halaman
           if (curY + totalCardH > bottomLimit) {
             doc.addPage();
             doc.setFillColor(236, 253, 245);
@@ -1921,26 +1970,22 @@
             curY = 12;
           }
 
-          // Kartu Putih Besar dengan Border Hijau Zamrud
           doc.setFillColor(255, 255, 255);
           doc.setDrawColor(110, 231, 183);
           doc.setLineWidth(0.55);
           doc.roundedRect(margin, curY, cardW, totalCardH, 5, 5, 'FD');
 
-          // Strip Aksen Hijau di sisi kiri kartu
           doc.setFillColor(5, 150, 105);
           doc.roundedRect(margin, curY, 3, totalCardH, 1.5, 1.5, 'F');
 
           let innerY = curY + 9.5;
 
-          // 1. Nama Lengkap Santri (Besar & Tebal)
           doc.setTextColor(2, 44, 34);
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(15);
           doc.text(nameLines, innerX, innerY);
           innerY += nameBlockH + 1.5;
 
-          // 2. Kotak Biru Muda: Absensi Per Halaqah
           doc.setFillColor(240, 249, 255);
           doc.setDrawColor(186, 230, 253);
           doc.setLineWidth(0.35);
@@ -1962,7 +2007,6 @@
           doc.text(absLines, innerX + 5, innerY + 19.8);
           innerY += box1H + 3.5;
 
-          // 3. Kotak Hijau Muda: Total Capaian Ziyadah
           doc.setFillColor(236, 253, 245);
           doc.setDrawColor(167, 243, 208);
           doc.setLineWidth(0.35);
@@ -1979,7 +2023,6 @@
           doc.text(formatTotalZiyadah(st.totalZiyadahLines), innerX + 5, innerY + 14.8);
           innerY += box2H + 3.5;
 
-          // 4. Kotak Kuning Lembut: Setoran Terakhir (Surah & Ayat)
           doc.setFillColor(255, 251, 235);
           doc.setDrawColor(253, 230, 138);
           doc.setLineWidth(0.35);
@@ -2012,7 +2055,6 @@
         });
       }
 
-      // Footer resmi pada setiap halaman A4
       const totalPages = doc.getNumberOfPages();
       for (let p = 1; p <= totalPages; p++) {
         doc.setPage(p);
