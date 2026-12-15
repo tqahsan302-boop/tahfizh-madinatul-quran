@@ -963,10 +963,6 @@
       const s = appState.santriList.find(x => x.id === santriId);
       if (s && s.records[day]) {
         s.records[day][sessionKey][field] = value;
-        if (field === 'status' || field === 'attendance') {
-          renderMuhafizhDashboard();
-          lucide.createIcons();
-        }
       }
     }
 
