@@ -33,23 +33,31 @@ export default {
     async function ensureFiveDaysRecordsBatch(santriRows) {
       if (!santriRows || santriRows.length === 0) return;
 
-      const santriIds = santriRows.map((r) => Number(r.id));
-      const placeholders = santriIds.map(() => '?').join(',');
-      const { results: existingRecs } = await db
-        .prepare(`SELECT santri_id, day_num FROM daily_records WHERE santri_id IN (${placeholders})`)
-        .bind(...santriIds)
-        .all();
-
+      const chunkSize = 80;
       const existingMap = new Map();
-      for (const rec of (existingRecs || [])) {
-        const sid = Number(rec.santri_id);
-        if (!existingMap.has(sid)) existingMap.set(sid, new Set());
-        existingMap.get(sid).add(Number(rec.day_num));
+
+      for (let i = 0; i < santriRows.length; i += chunkSize) {
+        const chunk = santriRows.slice(i, i + chunkSize);
+        const santriIds = chunk.map((r) => Number(r.id)).filter((id) => Number.isFinite(id) && id > 0);
+        if (santriIds.length === 0) continue;
+
+        const placeholders = santriIds.map(() => '?').join(',');
+        const { results: existingRecs } = await db
+          .prepare(`SELECT santri_id, day_num FROM daily_records WHERE santri_id IN (${placeholders})`)
+          .bind(...santriIds)
+          .all();
+
+        for (const rec of (existingRecs || [])) {
+          const sid = Number(rec.santri_id);
+          if (!existingMap.has(sid)) existingMap.set(sid, new Set());
+          existingMap.get(sid).add(Number(rec.day_num));
+        }
       }
 
       const insertStmts = [];
       for (const row of santriRows) {
         const sid = Number(row.id);
+        if (!Number.isFinite(sid) || sid <= 0) continue;
         const defaultUnit = Number(row.grade) === 1 ? 'halaman' : 'baris';
         const daysSet = existingMap.get(sid) || new Set();
         for (let d = 1; d <= 5; d++) {
@@ -69,8 +77,8 @@ export default {
         }
       }
 
-      if (insertStmts.length > 0) {
-        await db.batch(insertStmts);
+      for (let i = 0; i < insertStmts.length; i += 100) {
+        await db.batch(insertStmts.slice(i, i + 100));
       }
     }
 
@@ -130,45 +138,48 @@ export default {
         if (santriRows.length > 0) {
           await ensureFiveDaysRecordsBatch(santriRows);
 
-          const santriIds = santriRows.map((r) => Number(r.id));
-          const placeholders = santriIds.map(() => '?').join(',');
-          const recRes = await db
-            .prepare(`SELECT * FROM daily_records WHERE santri_id IN (${placeholders}) ORDER BY day_num ASC`)
-            .bind(...santriIds)
-            .all();
+          const santriIds = santriRows.map((r) => Number(r.id)).filter((id) => Number.isFinite(id) && id > 0);
+          for (let i = 0; i < santriIds.length; i += 80) {
+            const idChunk = santriIds.slice(i, i + 80);
+            const placeholders = idChunk.map(() => '?').join(',');
+            const recRes = await db
+              .prepare(`SELECT * FROM daily_records WHERE santri_id IN (${placeholders}) ORDER BY day_num ASC`)
+              .bind(...idChunk)
+              .all();
 
-          for (const r of (recRes.results || [])) {
-            const sid = Number(r.santri_id);
-            if (!recordsBySantri.has(sid)) recordsBySantri.set(sid, {});
-            const rawS3Status = r.s3_status === 'Setor' ? 'Murajaah' : (r.s3_status || 'Tidak Murajaah');
-            recordsBySantri.get(sid)[Number(r.day_num)] = {
-              attendance: r.attendance || 'Hadir',
-              behavior: r.behavior || 'Fokus & Tertib',
-              behaviorNote: r.behavior_note || '',
-              sesi1: {
-                attendance: r.s1_attendance || r.attendance || 'Hadir',
-                status: r.s1_status || 'Tidak Setor',
-                surah: r.s1_surah || '-',
-                amount: Number(r.s1_amount || 0),
-                unit: r.s1_unit || 'halaman',
-                predikat: r.s1_predikat || 'Jayyid'
-              },
-              sesi2: {
-                attendance: r.s2_attendance || r.attendance || 'Hadir',
-                status: r.s2_status || 'Tidak Setor',
-                surah: r.s2_surah || '-',
-                amount: Number(r.s2_amount || 0),
-                unit: r.s2_unit || 'halaman',
-                predikat: r.s2_predikat || 'Jayyid'
-              },
-              sesi3: {
-                attendance: r.s3_attendance || r.attendance || 'Hadir',
-                status: rawS3Status,
-                surah: r.s3_surah || '-',
-                amount: Number(r.s3_amount || 0),
-                unit: r.s3_unit || 'halaman'
-              }
-            };
+            for (const r of (recRes.results || [])) {
+              const sid = Number(r.santri_id);
+              if (!recordsBySantri.has(sid)) recordsBySantri.set(sid, {});
+              const rawS3Status = r.s3_status === 'Setor' ? 'Murajaah' : (r.s3_status || 'Tidak Murajaah');
+              recordsBySantri.get(sid)[Number(r.day_num)] = {
+                attendance: r.attendance || 'Hadir',
+                behavior: r.behavior || 'Fokus & Tertib',
+                behaviorNote: r.behavior_note || '',
+                sesi1: {
+                  attendance: r.s1_attendance || r.attendance || 'Hadir',
+                  status: r.s1_status || 'Tidak Setor',
+                  surah: r.s1_surah || '-',
+                  amount: Number(r.s1_amount || 0),
+                  unit: r.s1_unit || 'halaman',
+                  predikat: r.s1_predikat || 'Jayyid'
+                },
+                sesi2: {
+                  attendance: r.s2_attendance || r.attendance || 'Hadir',
+                  status: r.s2_status || 'Tidak Setor',
+                  surah: r.s2_surah || '-',
+                  amount: Number(r.s2_amount || 0),
+                  unit: r.s2_unit || 'halaman',
+                  predikat: r.s2_predikat || 'Jayyid'
+                },
+                sesi3: {
+                  attendance: r.s3_attendance || r.attendance || 'Hadir',
+                  status: rawS3Status,
+                  surah: r.s3_surah || '-',
+                  amount: Number(r.s3_amount || 0),
+                  unit: r.s3_unit || 'halaman'
+                }
+              };
+            }
           }
         }
 
