@@ -30,49 +30,51 @@ export default {
       }
     }
 
-    // Pastikan kolom presensi per halaqah tersedia di tabel daily_records
-    async function ensureSchemaColumns() {
-      const cols = [
-        "ALTER TABLE daily_records ADD COLUMN s1_attendance TEXT DEFAULT 'Hadir'",
-        "ALTER TABLE daily_records ADD COLUMN s2_attendance TEXT DEFAULT 'Hadir'",
-        "ALTER TABLE daily_records ADD COLUMN s3_attendance TEXT DEFAULT 'Hadir'"
-      ];
-      for (const sql of cols) {
-        try {
-          await db.prepare(sql).run();
-        } catch {
-          // Abaikan jika kolom sudah ada
+    async function ensureFiveDaysRecordsBatch(santriRows) {
+      if (!santriRows || santriRows.length === 0) return;
+
+      const santriIds = santriRows.map((r) => Number(r.id));
+      const placeholders = santriIds.map(() => '?').join(',');
+      const { results: existingRecs } = await db
+        .prepare(`SELECT santri_id, day_num FROM daily_records WHERE santri_id IN (${placeholders})`)
+        .bind(...santriIds)
+        .all();
+
+      const existingMap = new Map();
+      for (const rec of (existingRecs || [])) {
+        const sid = Number(rec.santri_id);
+        if (!existingMap.has(sid)) existingMap.set(sid, new Set());
+        existingMap.get(sid).add(Number(rec.day_num));
+      }
+
+      const insertStmts = [];
+      for (const row of santriRows) {
+        const sid = Number(row.id);
+        const defaultUnit = Number(row.grade) === 1 ? 'halaman' : 'baris';
+        const daysSet = existingMap.get(sid) || new Set();
+        for (let d = 1; d <= 5; d++) {
+          if (!daysSet.has(d)) {
+            insertStmts.push(
+              db
+                .prepare(
+                  `INSERT OR IGNORE INTO daily_records
+                  (santri_id, day_num, attendance, s1_attendance, s2_attendance, s3_attendance,
+                   behavior, behavior_note, s1_status, s3_status, s1_unit, s2_unit, s3_unit)
+                  VALUES (?, ?, 'Hadir', 'Hadir', 'Hadir', 'Hadir',
+                   'Fokus & Tertib', '', 'Tidak Setor', 'Tidak Murajaah', ?, ?, ?)`
+                )
+                .bind(sid, d, defaultUnit, defaultUnit, defaultUnit)
+            );
+          }
         }
       }
-    }
 
-    async function ensureFiveDaysRecords(santriId, grade) {
-      const defaultUnit = Number(grade) === 1 ? 'halaman' : 'baris';
-      const { results } = await db
-        .prepare('SELECT day_num FROM daily_records WHERE santri_id = ?')
-        .bind(santriId)
-        .all();
-      const existingDays = new Set(results.map((r) => Number(r.day_num)));
-
-      for (let d = 1; d <= 5; d++) {
-        if (!existingDays.has(d)) {
-          await db
-            .prepare(
-              `INSERT OR IGNORE INTO daily_records
-              (santri_id, day_num, attendance, s1_attendance, s2_attendance, s3_attendance,
-               behavior, behavior_note, s1_status, s3_status, s1_unit, s2_unit, s3_unit)
-              VALUES (?, ?, 'Hadir', 'Hadir', 'Hadir', 'Hadir',
-               'Fokus & Tertib', '', 'Tidak Setor', 'Tidak Murajaah', ?, ?, ?)`
-            )
-            .bind(santriId, d, defaultUnit, defaultUnit, defaultUnit)
-            .run();
-        }
+      if (insertStmts.length > 0) {
+        await db.batch(insertStmts);
       }
     }
 
     try {
-      await ensureSchemaColumns();
-
       if (action === 'login') {
         const username = String(input.username || '').trim();
         const password = String(input.password || '').trim();
@@ -124,14 +126,22 @@ export default {
           santriRows = res.results || [];
         }
 
-        const santriList = [];
-        for (const row of santriRows) {
-          await ensureFiveDaysRecords(row.id, row.grade);
-          const recRes = await db.prepare('SELECT * FROM daily_records WHERE santri_id = ? ORDER BY day_num ASC').bind(row.id).all();
-          const formattedRecords = {};
+        const recordsBySantri = new Map();
+        if (santriRows.length > 0) {
+          await ensureFiveDaysRecordsBatch(santriRows);
+
+          const santriIds = santriRows.map((r) => Number(r.id));
+          const placeholders = santriIds.map(() => '?').join(',');
+          const recRes = await db
+            .prepare(`SELECT * FROM daily_records WHERE santri_id IN (${placeholders}) ORDER BY day_num ASC`)
+            .bind(...santriIds)
+            .all();
+
           for (const r of (recRes.results || [])) {
+            const sid = Number(r.santri_id);
+            if (!recordsBySantri.has(sid)) recordsBySantri.set(sid, {});
             const rawS3Status = r.s3_status === 'Setor' ? 'Murajaah' : (r.s3_status || 'Tidak Murajaah');
-            formattedRecords[Number(r.day_num)] = {
+            recordsBySantri.get(sid)[Number(r.day_num)] = {
               attendance: r.attendance || 'Hadir',
               behavior: r.behavior || 'Fokus & Tertib',
               behaviorNote: r.behavior_note || '',
@@ -160,23 +170,26 @@ export default {
               }
             };
           }
-          santriList.push({
-            id: Number(row.id),
-            name: row.name,
-            grade: Number(row.grade),
-            targetJuz: row.target_juz,
-            waliName: row.waliName,
-            muhafizhName: row.muhafizhName,
-            halaqahName: row.halaqahName,
-            records: formattedRecords
-          });
         }
+
+        const santriList = santriRows.map((row) => ({
+          id: Number(row.id),
+          name: row.name,
+          grade: Number(row.grade),
+          targetJuz: row.target_juz,
+          waliName: row.waliName,
+          muhafizhName: row.muhafizhName,
+          halaqahName: row.halaqahName,
+          records: recordsBySantri.get(Number(row.id)) || {}
+        }));
 
         let muhafizhList = [];
         let waliList = [];
         if (user.role === 'admin') {
-          const mRes = await db.prepare("SELECT id, username, full_name, halaqah_name FROM users WHERE role = 'muhafizh' ORDER BY id ASC").all();
-          const wRes = await db.prepare("SELECT id, username, full_name FROM users WHERE role = 'walisantri' ORDER BY id ASC").all();
+          const [mRes, wRes] = await db.batch([
+            db.prepare("SELECT id, username, full_name, halaqah_name FROM users WHERE role = 'muhafizh' ORDER BY id ASC"),
+            db.prepare("SELECT id, username, full_name FROM users WHERE role = 'walisantri' ORDER BY id ASC")
+          ]);
           muhafizhList = mRes.results || [];
           waliList = wRes.results || [];
         }
@@ -186,33 +199,46 @@ export default {
 
       if (action === 'save_day_records') {
         const day = Number(input.day || 1);
-        for (const u of (input.updates || [])) {
-          const rec = u.record;
-          const s1Att = rec.sesi1?.attendance || rec.attendance || 'Hadir';
-          const s2Att = rec.sesi2?.attendance || rec.attendance || 'Hadir';
-          const s3Att = rec.sesi3?.attendance || rec.attendance || 'Hadir';
+        const updates = input.updates || [];
+        const stmts = [];
+
+        for (const u of updates) {
+          const rec = u.record || {};
+          const s1 = rec.sesi1 || {};
+          const s2 = rec.sesi2 || {};
+          const s3 = rec.sesi3 || {};
+
+          const s1Att = s1.attendance || rec.attendance || 'Hadir';
+          const s2Att = s2.attendance || rec.attendance || 'Hadir';
+          const s3Att = s3.attendance || rec.attendance || 'Hadir';
           const dayAtt = (s1Att === 'Hadir' || s2Att === 'Hadir' || s3Att === 'Hadir') ? 'Hadir' : s1Att;
 
-          await db
-            .prepare(
-              `UPDATE daily_records SET
-                attendance = ?, s1_attendance = ?, s2_attendance = ?, s3_attendance = ?,
-                behavior = ?, behavior_note = ?,
-                s1_status = ?, s1_surah = ?, s1_amount = ?, s1_unit = ?, s1_predikat = ?,
-                s2_status = ?, s2_surah = ?, s2_amount = ?, s2_unit = ?, s2_predikat = ?,
-                s3_status = ?, s3_surah = ?, s3_amount = ?, s3_unit = ?
-              WHERE santri_id = ? AND day_num = ?`
-            )
-            .bind(
-              dayAtt, s1Att, s2Att, s3Att,
-              rec.behavior, rec.behaviorNote || '',
-              rec.sesi1.status, rec.sesi1.surah, rec.sesi1.amount, rec.sesi1.unit, rec.sesi1.predikat,
-              rec.sesi2.status, rec.sesi2.surah, rec.sesi2.amount, rec.sesi2.unit, rec.sesi2.predikat,
-              rec.sesi3.status, rec.sesi3.surah, rec.sesi3.amount, rec.sesi3.unit,
-              u.santriId, day
-            )
-            .run();
+          stmts.push(
+            db
+              .prepare(
+                `UPDATE daily_records SET
+                  attendance = ?, s1_attendance = ?, s2_attendance = ?, s3_attendance = ?,
+                  behavior = ?, behavior_note = ?,
+                  s1_status = ?, s1_surah = ?, s1_amount = ?, s1_unit = ?, s1_predikat = ?,
+                  s2_status = ?, s2_surah = ?, s2_amount = ?, s2_unit = ?, s2_predikat = ?,
+                  s3_status = ?, s3_surah = ?, s3_amount = ?, s3_unit = ?
+                WHERE santri_id = ? AND day_num = ?`
+              )
+              .bind(
+                dayAtt, s1Att, s2Att, s3Att,
+                rec.behavior || 'Fokus & Tertib', rec.behaviorNote || '',
+                s1.status || 'Tidak Setor', s1.surah || '-', Number(s1.amount || 0), s1.unit || 'halaman', s1.predikat || 'Jayyid',
+                s2.status || 'Tidak Setor', s2.surah || '-', Number(s2.amount || 0), s2.unit || 'halaman', s2.predikat || 'Jayyid',
+                s3.status || 'Tidak Murajaah', s3.surah || '-', Number(s3.amount || 0), s3.unit || 'halaman',
+                u.santriId, day
+              )
+          );
         }
+
+        if (stmts.length > 0) {
+          await db.batch(stmts);
+        }
+
         return json({ success: true, message: `Setoran & presensi Hari ke-${day} berhasil disimpan ke Cloud!` });
       }
 
@@ -250,7 +276,24 @@ export default {
           .bind(name, grade, targetJuz, muhafizhId, waliId)
           .run();
         const newId = res.meta?.last_row_id;
-        if (newId) await ensureFiveDaysRecords(newId, grade);
+        if (newId) {
+          const defaultUnit = grade === 1 ? 'halaman' : 'baris';
+          const dayStmts = [];
+          for (let d = 1; d <= 5; d++) {
+            dayStmts.push(
+              db
+                .prepare(
+                  `INSERT OR IGNORE INTO daily_records
+                  (santri_id, day_num, attendance, s1_attendance, s2_attendance, s3_attendance,
+                   behavior, behavior_note, s1_status, s3_status, s1_unit, s2_unit, s3_unit)
+                  VALUES (?, ?, 'Hadir', 'Hadir', 'Hadir', 'Hadir',
+                   'Fokus & Tertib', '', 'Tidak Setor', 'Tidak Murajaah', ?, ?, ?)`
+                )
+                .bind(newId, d, defaultUnit, defaultUnit, defaultUnit)
+            );
+          }
+          await db.batch(dayStmts);
+        }
         return json({ success: true, message: `Santri ${name} berhasil didaftarkan!` });
       }
 
@@ -260,8 +303,10 @@ export default {
       }
 
       if (action === 'delete_santri') {
-        await db.prepare('DELETE FROM daily_records WHERE santri_id = ?').bind(Number(input.santri_id)).run();
-        await db.prepare('DELETE FROM santri WHERE id = ?').bind(Number(input.santri_id)).run();
+        await db.batch([
+          db.prepare('DELETE FROM daily_records WHERE santri_id = ?').bind(Number(input.santri_id)),
+          db.prepare('DELETE FROM santri WHERE id = ?').bind(Number(input.santri_id))
+        ]);
         return json({ success: true, message: 'Santri berhasil dihapus.' });
       }
 
