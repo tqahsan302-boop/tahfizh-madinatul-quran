@@ -451,11 +451,6 @@
                   <select id="select-santri-wali" required class="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-bold outline-none"></select>
                 </div>
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Target Juz</label>
-                <input type="text" id="new-santri-target" required value="Juz 30"
-                  class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm outline-none" />
-              </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer">
                 + Daftarkan Santri
               </button>
@@ -1188,8 +1183,7 @@
         name: document.getElementById('new-santri-name').value.trim(),
         muhafizh_id: document.getElementById('select-santri-muhafizh').value,
         wali_id: document.getElementById('select-santri-wali').value,
-        grade: 1,
-        target_juz: document.getElementById('new-santri-target').value.trim()
+        grade: 1
       };
 
       const res = await fetch('/api?action=add_santri', {
