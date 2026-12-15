@@ -439,6 +439,7 @@
               <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Nama Lengkap Santri</label>
                 <input type="text" id="new-santri-name" required placeholder="Contoh: Zaid bin Tsabit"
+                  oninput="syncWaliWithSantriName(this.value)"
                   class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm outline-none focus:border-emerald-600" />
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -462,16 +463,16 @@
                 </div>
 
                 <div class="relative">
-                  <label for="search-santri-wali" class="block text-xs font-bold text-slate-600 mb-1">Cari &amp; Pilih Wali Santri</label>
-                  <input type="hidden" id="select-santri-wali" required />
+                  <label for="search-santri-wali" class="block text-xs font-bold text-slate-600 mb-1">Nama Wali Santri (Otomatis)</label>
+                  <input type="hidden" id="select-santri-wali" />
                   <div class="relative">
                     <input type="text" id="search-santri-wali" autocomplete="off"
-                      placeholder="Ketik nama depan wali santri..."
+                      placeholder="Otomatis mengikuti nama santri..."
                       onfocus="openAdminSearchDropdown('wali')"
                       oninput="filterAdminSearchDropdown('wali')"
                       onkeydown="handleAdminSearchKeydown(event, 'wali')"
-                      class="w-full px-3 pr-8 py-2 rounded-xl bg-white border border-emerald-200 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-slate-800 outline-none transition-all" />
-                    <button type="button" onclick="clearAdminSearchSelection('wali')" title="Hapus pilihan"
+                      class="w-full px-3 pr-8 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-emerald-950 outline-none transition-all" />
+                    <button type="button" onclick="clearAdminSearchSelection('wali')" title="Reset / cari manual"
                       class="hidden id-clear-wali absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-rose-600 cursor-pointer">
                       <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
@@ -480,6 +481,7 @@
                     class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-emerald-200 shadow-xl z-40 divide-y divide-emerald-50"></div>
                 </div>
               </div>
+              <p id="santri-wali-auto-hint" class="text-[11px] text-teal-800 font-semibold">Wali santri otomatis menyesuaikan nama lengkap santri (atau pilih akun wali yang sudah ada).</p>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer">
                 + Daftarkan Santri
               </button>
@@ -1208,6 +1210,7 @@
     }
 
     function selectAdminSearchItem(type, id, label) {
+      if (type === 'wali') waliAutoSyncEnabled = false;
       const inputEl = document.getElementById(`search-santri-${type}`);
       const hiddenEl = document.getElementById(`select-santri-${type}`);
       const ddEl = document.getElementById(`dropdown-santri-${type}`);
@@ -1220,6 +1223,7 @@
     }
 
     function clearAdminSearchSelection(type) {
+      if (type === 'wali') waliAutoSyncEnabled = false;
       const inputEl = document.getElementById(`search-santri-${type}`);
       const hiddenEl = document.getElementById(`select-santri-${type}`);
       const clearBtn = document.querySelector(`.id-clear-${type}`);
@@ -1271,6 +1275,51 @@
       });
     });
 
+    let waliAutoSyncEnabled = true;
+
+    function resolveMatchedWaliIdByName(nameStr) {
+      const clean = String(nameStr || '').trim().toLowerCase();
+      if (!clean || !Array.isArray(appState.waliList)) return '';
+      const exact = appState.waliList.find(w =>
+        String(w.full_name || '').trim().toLowerCase() === clean ||
+        String(w.full_name || '').trim().toLowerCase() === `wali ${clean}` ||
+        String(w.full_name || '').trim().toLowerCase() === `wali santri ${clean}`
+      );
+      if (exact) return String(exact.id);
+      const partial = appState.waliList.find(w =>
+        String(w.full_name || '').trim().toLowerCase().includes(clean)
+      );
+      return partial ? String(partial.id) : '';
+    }
+
+    function syncWaliWithSantriName(santriName) {
+      if (!waliAutoSyncEnabled) return;
+      const waliInput = document.getElementById('search-santri-wali');
+      const waliHidden = document.getElementById('select-santri-wali');
+      const clearBtn = document.querySelector('.id-clear-wali');
+      const hintEl = document.getElementById('santri-wali-auto-hint');
+      if (!waliInput || !waliHidden) return;
+
+      const trimmed = String(santriName || '').trim();
+      waliInput.value = trimmed;
+      const matchedId = resolveMatchedWaliIdByName(trimmed);
+      waliHidden.value = matchedId;
+
+      if (clearBtn) {
+        if (trimmed.length > 0) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+      if (hintEl) {
+        if (!trimmed) {
+          hintEl.textContent = 'Wali santri otomatis menyesuaikan nama lengkap santri (atau pilih akun wali yang sudah ada).';
+        } else if (matchedId) {
+          hintEl.textContent = 'Terhubung otomatis ke akun Wali Santri yang cocok.';
+        } else {
+          hintEl.textContent = `Otomatis mengikuti nama santri: "${trimmed}".`;
+        }
+      }
+    }
+
     function syncAdminSearchInputsWithState() {
       ['muhafizh', 'wali'].forEach(type => {
         const hiddenEl = document.getElementById(`select-santri-${type}`);
@@ -1286,6 +1335,11 @@
             if (clearBtn) clearBtn.classList.remove('hidden');
             return;
           }
+        }
+        if (type === 'wali' && waliAutoSyncEnabled) {
+          const santriNameVal = document.getElementById('new-santri-name')?.value || '';
+          syncWaliWithSantriName(santriNameVal);
+          return;
         }
         inputEl.value = '';
         hiddenEl.value = '';
@@ -1388,24 +1442,26 @@
 
     async function handleAddSantri(event) {
       event.preventDefault();
+      const santriName = document.getElementById('new-santri-name').value.trim();
       const muhafizhId = document.getElementById('select-santri-muhafizh').value;
-      const waliId = document.getElementById('select-santri-wali').value;
+      const waliInputEl = document.getElementById('search-santri-wali');
+      const waliHiddenEl = document.getElementById('select-santri-wali');
+
       if (!muhafizhId) {
         showToast('Silakan ketik dan pilih Muhafizh dari daftar pencarian!', 'error');
         document.getElementById('search-santri-muhafizh')?.focus();
         openAdminSearchDropdown('muhafizh');
         return;
       }
-      if (!waliId) {
-        showToast('Silakan ketik dan pilih Wali Santri dari daftar pencarian!', 'error');
-        document.getElementById('search-santri-wali')?.focus();
-        openAdminSearchDropdown('wali');
-        return;
-      }
+
+      const waliDisplayName = (waliInputEl?.value || '').trim() || santriName;
+      const waliId = waliHiddenEl?.value || resolveMatchedWaliIdByName(waliDisplayName) || '';
+
       const payload = {
-        name: document.getElementById('new-santri-name').value.trim(),
+        name: santriName,
         muhafizh_id: muhafizhId,
         wali_id: waliId,
+        wali_name: waliDisplayName,
         grade: 1
       };
 
@@ -1417,6 +1473,8 @@
       const data = await res.json();
       if (data.success) {
         event.target.reset();
+        waliAutoSyncEnabled = true;
+        syncWaliWithSantriName('');
         await syncStateFromServer();
         showToast(data.message);
       } else {
